@@ -3525,6 +3525,42 @@ header { padding: 7px 13px; gap: 5px 7px; }
   pointer-events: none;
 }
 #claim-cam.is-found .claim-cam-frame { border-color: var(--gold); border-width: 4px; }
+/* Which sheet to hold up. A block has a front page over the games, and it is
+   that page people held to the camera — the reader then sat there saying it
+   was looking for the sheet, with the sheet right in front of it. The tag
+   sits in the frame's own corner, so it reads as what the frame wants. */
+.claim-cam-tag {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px 7px 8px;
+  border-radius: 13px;
+  background: rgba(7,11,20,0.82);
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  backdrop-filter: blur(3px);
+}
+.claim-cam-tag-icon { width: 34px; height: 42px; flex: 0 0 auto; display: block; }
+.claim-cam-tag-txt {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: rgba(255,255,255,0.72);
+  text-align: left;
+}
+.claim-cam-tag-txt b {
+  display: block;
+  font-family: var(--display);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+/* Once the sheet is found the tag has said its piece. */
+#claim-cam.is-found .claim-cam-tag { opacity: 0; transition: opacity 0.3s; }
 .claim-cam-bottom {
   position: absolute; left: 0; right: 0; bottom: 0;
   padding: 18px 20px calc(20px + env(safe-area-inset-bottom));
@@ -3584,6 +3620,7 @@ header { padding: 7px 13px; gap: 5px 7px; }
 .claim-morph-paper .cell { font-size: 0.8rem; aspect-ratio: auto; height: 20px; }
 #claim-cam.is-morphing .claim-cam-bottom,
 #claim-cam.is-morphing .cam-bar,
+#claim-cam.is-morphing .claim-cam-tag,
 #claim-cam.is-morphing .claim-cam-frame { transition: opacity 0.3s; opacity: 0; }
 
 /* Back on the typing form: a way into the camera again */
@@ -3903,7 +3940,36 @@ header { padding: 7px 13px; gap: 5px 7px; }
   <!-- Hent blokk med kamera — see startClaimCamera() -->
   <div id="claim-cam">
     <video id="claim-cam-video" playsinline autoplay muted></video>
-    <div class="claim-cam-frame"></div>
+    <div class="claim-cam-frame">
+      <!-- The front page, caught mid-turn, and the first game's sheet behind
+           it — in the paper's own colour (set in startClaimCamera). -->
+      <div class="claim-cam-tag" id="claim-cam-tag">
+        <svg class="claim-cam-tag-icon" viewBox="0 0 64 80" aria-hidden="true">
+          <!-- the first game's sheet, in its own paper colour, with the white
+               squares the numbers sit in -->
+          <rect x="13" y="22" width="36" height="50" rx="2" fill="var(--tag-sheet, #a7c8f6)"/>
+          <g fill="#fff">
+            <rect x="17" y="28" width="28" height="11.5" rx="1"/>
+            <rect x="17" y="43" width="28" height="11.5" rx="1"/>
+            <rect x="17" y="58" width="28" height="11.5" rx="1"/>
+          </g>
+          <!-- the block is bound along its top: the front page lifts from
+               there, so the fold curls up out of the sheet's top-left -->
+          <path d="M13.5 22 C12 29 16.5 36 23.5 38.5 C21.5 33 18.5 26.5 13.5 22 Z"
+                fill="#6f7b85"/>
+          <path d="M22.5 3.5 C31 6 39.5 13.5 47.5 22.5 C41.5 29 32 35 23.5 38.5
+                   C17.5 31 10.5 21.5 4 13.5 C9.5 7 16 3.5 22.5 3.5 Z"
+                fill="#ccd2d7"/>
+          <!-- and over it goes -->
+          <g fill="none" stroke="var(--gold)" stroke-width="2.8"
+             stroke-linecap="round" stroke-linejoin="round">
+            <path d="M51 43 C61 37 63 14 53 6.5 C47.5 2.5 38 2.5 32 5.5"/>
+            <path d="M37.4 6.8 L32 5.5 L34.2 0.5"/>
+          </g>
+        </svg>
+        <span class="claim-cam-tag-txt"><b id="claim-cam-tag-game">Bytt til Spill 1</b>bla forbi forsiden</span>
+      </div>
+    </div>
     <div class="cam-bar cam-bar-top">
       <button type="button" id="claim-cam-close" class="cam-btn" aria-label="Lukk kamera">✕</button>
       <span class="cam-hint">Hent blokken din</span>
@@ -3911,7 +3977,7 @@ header { padding: 7px 13px; gap: 5px 7px; }
     </div>
     <div class="claim-cam-bottom">
       <div class="claim-cam-status" id="claim-cam-status">Starter kameraet…</div>
-      <div class="claim-cam-sub" id="claim-cam-sub">Hold det første arket (Spill 1) inne i rammen</div>
+      <div class="claim-cam-sub" id="claim-cam-sub">Bla forbi forsiden — hold det første arket (Spill 1) inne i rammen</div>
       <button type="button" id="claim-cam-type" class="claim-cam-type">Skriv inn kontrollnummeret i stedet</button>
     </div>
   </div>
@@ -8979,8 +9045,13 @@ async function startClaimCamera(code) {
   const video = document.getElementById('claim-cam-video');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
   overlay.classList.remove('is-found');
+  const tag = document.getElementById('claim-cam-tag');
+  const tagGame = document.getElementById('claim-cam-tag-game');
+  if (tagGame) tagGame.textContent = 'Bytt til ' + getGameName(CLAIM_GAME);
+  if (tag) tag.style.setProperty('--tag-sheet', getGameColor(CLAIM_GAME));
   overlay.style.display = 'flex';
-  setClaimCamStatus('Starter kameraet…', 'Hold det første arket (Spill 1) inne i rammen');
+  setClaimCamStatus('Starter kameraet…',
+    `Bla forbi forsiden — hold ${getGameName(CLAIM_GAME)}-arket inne i rammen`);
   // The reader is a few MB the first time — fetch it alongside the camera.
   const ocr = loadClaimOcr();
   ocr.catch(() => {});
