@@ -6751,7 +6751,7 @@ let latestCell = null;            // last "latest"-highlighted cell in the activ
 let awayMode = false;             // "Borte" toggle: numbers called now get a purple marker
 const pendingPhotos = {};         // gameKey → File queued for processing
 let resetTs = 0;                  // callLog entries with ts ≤ resetTs are ignored (pre-reset)
-let jackpotNum = null;            // jackpot number (game 4 / grey), broadcast by the host
+let jackpotNums = [];             // jackpot numbers (game 4 / grey), broadcast by the host
 let sessionCode = null;           // code used to connect — key for localStorage
 let phoneId = null;               // assigned in connectPhone — used when publishing papers
 
@@ -10541,15 +10541,18 @@ async function connectPhone(code, opts = {}) {
   stateRef.on('value', stateHandler);
   _channelDetachFns.push(() => stateRef.off('value', stateHandler));
 
-  // Jackpot number (game 4 / grey) — host broadcasts it; re-paint so the
-  // grey paper shows the marker.
+  // Jackpot numbers (game 4 / grey) — the host broadcasts them; re-paint so
+  // the grey paper shows the markers.
   const jackpotRef = channelRef.child('jackpot');
   const jackpotHandler = (snap) => {
     if (gen !== _connGeneration) return;
-    const data = snap.val();
-    const n = data && data.number != null ? Number(data.number) : null;
-    if (n === jackpotNum) return;
-    jackpotNum = n;
+    const data = snap.val() || {};
+    // A host from before a game could have several jackpots sends `number`
+    // alone, so that is what a missing list falls back to.
+    const list = (Array.isArray(data.numbers) ? data.numbers : [data.number])
+      .map(Number).filter(n => Number.isFinite(n)).map(String);
+    if (list.join(',') === jackpotNums.join(',')) return;
+    jackpotNums = list;
     if (gameState.grey && gameState.grey.cellMap) renderCells('grey');
   };
   jackpotRef.on('value', jackpotHandler);
@@ -11417,9 +11420,9 @@ function renderCells(gameKey) {
   const prevLatestNum = gs._prevLatestNum;
   const latestChanged = (prevLatestNum !== lastNum);
 
-  // Jackpot only applies to game 4 (grey). It's a marker, not a "called"
-  // number — keep it distinct so it's not mistaken for a filled-in cell.
-  const jackpotStr = (gameKey === 'grey' && jackpotNum != null) ? String(jackpotNum) : null;
+  // Jackpot only applies to game 4 (grey). They're markers, not "called"
+  // numbers — keep them distinct so they aren't mistaken for filled-in cells.
+  const jackpotSet = new Set(gameKey === 'grey' ? jackpotNums : []);
 
   Object.entries(gs.cellMap).forEach(([numStr, cell]) => {
     setClass(cell, 'latest',      numStr === lastNum);
@@ -11428,7 +11431,7 @@ function renderCells(gameKey) {
     setClass(cell, 'hint-red',    numStr === hintRedNum);
     setClass(cell, 'hint-yellow', hintYellowSet.has(numStr));
     setClass(cell, 'wrong',       wrongSet.has(numStr));
-    setClass(cell, 'jackpot',     numStr === jackpotStr);
+    setClass(cell, 'jackpot',     jackpotSet.has(numStr));
     // Only strip latest-fresh when the latest number actually changed.
     // Stripping it on EVERY render truncated the pop: several Firebase
     // listeners (callState, state/applyRemoteState, jackpot) can each
