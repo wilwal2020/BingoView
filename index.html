@@ -304,8 +304,12 @@ body.start-parked #rekke-buttons { display: none !important; }
 }
 .cam-bar-bottom {
   bottom: 0;
-  height: calc(140px + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
+  flex-direction: column;
+  gap: 14px;
+  min-height: calc(140px + env(safe-area-inset-bottom));
+  padding-top: 14px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
   background: linear-gradient(to top, rgba(0,0,0,0.55), transparent);
 }
 .cam-hint {
@@ -346,8 +350,7 @@ body.start-parked #rekke-buttons { display: none !important; }
   align-items: center;
   justify-content: space-between;
 }
-/* Equal-width flanks keep the shutter optically centred no matter how wide
-   the "Prosesser" button on the right grows. */
+/* Equal-width flanks keep the shutter optically centred beside AUTO. */
 .cam-side-slot { flex: 1 1 0; display: flex; align-items: center; min-width: 0; }
 .cam-side-slot-left  { justify-content: flex-start; }
 .cam-side-slot-right { justify-content: flex-end; }
@@ -383,22 +386,33 @@ body.start-parked #rekke-buttons { display: none !important; }
 .cam-auto-status.is-warn { color: var(--gold); }
 .cam-auto-status:empty { display: none; }
 
-/* "Prosesser" — process the queued shots without leaving the camera. */
-.cam-process-btn {
-  background: var(--gold);
-  color: var(--ink);
-  border: none;
-  border-radius: 22px;
+/* What to do with the shots taken so far: send them and carry on with the
+   next block, or send them and be done. Only there once there is something
+   to send, so the view stays clear while framing the first sheet. */
+.cam-actions {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  gap: 10px;
+}
+.cam-action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 46px;
+  background: rgba(0,0,0,0.6);
+  color: #fff;
+  border: 1.5px solid rgba(255,255,255,0.55);
+  border-radius: 23px;
   font-family: var(--display);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  padding: 11px 16px;
+  padding: 0 6px;
   cursor: pointer;
   white-space: nowrap;
 }
-.cam-process-btn:active { transform: scale(0.95); }
-.cam-process-btn:disabled { opacity: 0.32; cursor: default; }
+.cam-action-next { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+.cam-action:active { transform: scale(0.96); }
 
 /* Per-game thumbnails, stacked vertically down the RIGHT edge. The bingo
    paper being photographed sits in the middle of the frame, so a bottom row
@@ -4082,10 +4096,6 @@ header { padding: 7px 13px; gap: 5px 7px; }
 
     <!-- Step 1: Upload -->
     <div id="phone-upload">
-      <button id="btn-finish-scanning" type="button"
-              style="display:none;width:100%;margin-bottom:12px;background:var(--gold);color:#000;border:none;border-radius:8px;padding:11px;font-size:0.95rem;font-weight:700;cursor:pointer;">
-        ✓ Ferdig — vis arkene mine
-      </button>
       <div class="upload-zone" id="upload-zone">
         <div class="up-icon">📷</div>
         <h3 id="upload-title">Skann ark</h3>
@@ -4123,6 +4133,10 @@ header { padding: 7px 13px; gap: 5px 7px; }
       <div id="cam-thumbs" class="cam-thumbs"></div>
       <div id="cam-auto-status" class="cam-auto-status"></div>
       <div class="cam-bar cam-bar-bottom">
+        <div id="cam-actions" class="cam-actions" style="display:none">
+          <button type="button" id="cam-done" class="cam-action">Skann og avslutt</button>
+          <button type="button" id="cam-next" class="cam-action cam-action-next">Skann + neste blokk</button>
+        </div>
         <div class="cam-bottom-inner">
           <div class="cam-side-slot cam-side-slot-left">
             <button type="button" id="cam-auto" class="cam-auto-btn" aria-pressed="true"
@@ -4130,9 +4144,6 @@ header { padding: 7px 13px; gap: 5px 7px; }
           </div>
           <button type="button" id="cam-shutter" aria-label="Ta bilde"></button>
           <div class="cam-side-slot cam-side-slot-right">
-            <!-- Kick off OCR straight from the camera once the last shot is
-                 taken, instead of routing through the pending screen. -->
-            <button type="button" id="cam-process" class="cam-process-btn" disabled>Prosesser</button>
           </div>
         </div>
       </div>
@@ -4163,7 +4174,8 @@ header { padding: 7px 13px; gap: 5px 7px; }
       </div>
       <div class="pending-buttons">
         <button id="btn-take-next" class="pending-btn pending-btn-primary">Ta bilde for neste spill</button>
-        <button id="btn-process-now" class="pending-btn pending-btn-secondary">Prosesser bildene</button>
+        <button id="btn-process-next" class="pending-btn pending-btn-secondary">Skann + neste blokk</button>
+        <button id="btn-process-done" class="pending-btn pending-btn-secondary">Skann og avslutt</button>
         <button id="btn-pending-back" class="pending-btn-link">Avbryt</button>
       </div>
     </div>
@@ -6673,11 +6685,13 @@ let gameList = DEFAULT_GAMES.map(g => ({...g}));
 // The active block's gameState is referenced via `gameState` (pointer swapped on block switch).
 const blocks = [];   // array of block objects
 let activeBlockIdx = 0;
-// Index of the empty block the app opened BY ITSELF after a scan batch, or -1.
-// The "Ferdig — vis arkene mine" shortcut only belongs on that screen: it's an
-// escape hatch from a block the user never asked for. Anywhere the user
-// navigated to deliberately, it's just noise.
+// Index of the empty block "Skann + neste blokk" opened, or -1. Leaving the
+// camera without photographing anything for it means there was no next block
+// after all, so it is dropped again rather than left behind as a blank tab.
 let _autoOpenedBlockIdx = -1;
+// "Skann og avslutt" was pressed before any ark had been read: show the
+// papers as soon as the first one is in (see showScannedPapers).
+let _showPapersWhenRead = false;
 
 function createEmptyBlock() {
   const gs = {};
@@ -6791,6 +6805,7 @@ function switchBlock(idx) {
   if (idx !== activeBlockIdx) clearNameNudge();
   // Any move off the auto-opened block ends its "just opened for you" status
   if (idx !== _autoOpenedBlockIdx) _autoOpenedBlockIdx = -1;
+  _showPapersWhenRead = false;
   const prevGame = activeGame;
   activeBlockIdx = idx;
   gameState = blocks[idx].gameState;
@@ -6815,12 +6830,9 @@ function switchBlock(idx) {
 // `exclude`. Returns -1 if none — used to reuse an empty block instead of
 // always creating a new one after finishing a scan batch.
 function findEmptyBlockIdx(exclude) {
+  // _multiUsed: arks cut out of a photo of several may be on their way to it.
   return blocks.findIndex((blk, i) =>
-    i !== exclude &&
-    !(blk._scanning > 0) &&
-    !(blk._queued > 0) &&
-    getGameIds().every(g => !(blk.gameState[g] && blk.gameState[g].strips))
-  );
+    i !== exclude && blockIsEmptyIdle(blk) && !_multiUsed.has(blk));
 }
 
 function addBlock() {
@@ -9403,6 +9415,7 @@ function returnFromStartScreen() {
     const el = document.getElementById(id);
     if (el) el.style.display = saved[id] || "none";
   });
+  if (_showPapersWhenRead) showScannedPapers();
   // The tab rows were CSS-hidden while parked and their refreshers may have
   // run in the meantime — re-derive them rather than trusting stale inline state.
   refreshBlockTabs();
@@ -9498,8 +9511,6 @@ function initPhone() {
   // File upload — queue photo for active game, then show pending screen.
   // A batch still being read is no reason to wait: scans go through
   // enqueueScan, which caps how many run at once.
-  document.getElementById("btn-finish-scanning").addEventListener("click", finishScanning);
-
   document.getElementById("file-input").addEventListener("change", (e) => {
     const file = e.target.files[0];
     e.target.value = "";
@@ -9529,11 +9540,14 @@ function initPhone() {
   });
 
   // Camera controls
-  document.getElementById("cam-close").addEventListener("click", () => {
+  document.getElementById("cam-close").addEventListener("click", async () => {
+    await _camEncoding;
     closeCamera();
     // If they've already captured some games this run, surface the queue so
     // those photos aren't stranded behind the upload screen.
     if (Object.keys(pendingPhotos).length > 0) showPendingScreen();
+    // "Neste blokk" was one too many — there was no next block.
+    else if (_autoOpenedBlockIdx === activeBlockIdx) finishScanning();
   });
   document.getElementById("cam-flip").addEventListener("click", flipCamera);
   document.getElementById("cam-auto").addEventListener("click", () => {
@@ -9544,17 +9558,22 @@ function initPhone() {
   });
   document.getElementById("cam-shutter").addEventListener("click", captureCamera);
 
-  // "Prosesser" inside the camera — send the queued shots to OCR without a
-  // detour through the pending screen. Pressed after the last photo is taken.
-  document.getElementById("cam-process").addEventListener("click", async () => {
-    if (Object.keys(pendingPhotos).length === 0) return;
+  // Both wait for a photo still being encoded: it belongs to the block on
+  // screen now, not to whichever one comes after the tap.
+  document.getElementById("cam-next").addEventListener("click", async () => {
+    await _camEncoding;
+    scanAndNextBlock();
+  });
+  document.getElementById("cam-done").addEventListener("click", async () => {
+    await _camEncoding;
+    if (document.getElementById("camera-overlay").style.display !== "flex") return;   // double tap
     closeCamera();
-    await processAllPending();
+    finishScanning();
   });
 
-  document.getElementById("btn-process-now").addEventListener("click", async () => {
-    await processAllPending();
-  });
+  // The same two choices for photos picked from the gallery.
+  document.getElementById("btn-process-next").addEventListener("click", scanAndNextBlock);
+  document.getElementById("btn-process-done").addEventListener("click", finishScanning);
 
   document.getElementById("btn-pending-back").addEventListener("click", () => {
     document.getElementById("phone-pending").style.display = "none";
@@ -10691,12 +10710,14 @@ function blockScanBusy(blk) {
 
 // Which games this block has no paper for. Only meaningful once the block has
 // been scanned into and its queue has drained: an untouched block is empty,
-// not incomplete, and a block mid-scan isn't missing anything yet.
+// not incomplete, and a block mid-scan isn't missing anything yet. A block
+// where every read failed is empty too, but it was not untouched.
 function blockMissingGames(blk) {
   if (!blk || blockScanBusy(blk)) return [];
   const ids = getGameIds();
   const anyPaper = ids.some(g => blk.gameState[g] && blk.gameState[g].strips);
-  if (!anyPaper) return [];
+  const anyFail = !!blk._scanFail && ids.some(g => blk._scanFail[g]);
+  if (!anyPaper && !anyFail) return [];
   return ids.filter(g => !(blk.gameState[g] && blk.gameState[g].strips));
 }
 
@@ -10789,7 +10810,11 @@ function refreshScanWarning() {
 function goFixScan(idx, gameKey) {
   const cam = document.getElementById('camera-overlay');
   if (cam && cam.style.display === 'flex') closeCamera();
-  if (idx !== activeBlockIdx) switchBlock(idx);
+  if (idx !== activeBlockIdx) {
+    // Photos already taken belong to the block being left.
+    sendPendingPhotos();
+    switchBlock(idx);
+  }
   if (getGameIds().includes(gameKey)) {
     activeGame = gameKey;
     refreshGameTabs();
@@ -10805,6 +10830,8 @@ function goFixScan(idx, gameKey) {
 // Every finished scan calls this. Once the block's queue has drained we know
 // for certain whether an ark is missing — that is the moment to say so.
 function settleBlockScans(blk) {
+  // Parked on the start screen: returnFromStartScreen picks it up.
+  if (_showPapersWhenRead && !_homeReturn) showScannedPapers();
   if (!blk || blockScanBusy(blk)) return;
   refreshScanWarning();
   refreshBlockTabs();
@@ -10932,6 +10959,11 @@ async function processImage(file, targetGame, targetBlockIdx, opts) {
 
     setLabel("Tolker resultat…");
     const data = await response.json();
+    // The block may have moved down a place, or been removed, while we waited.
+    if (isBackground) {
+      targetBlockIdx = blocks.indexOf(targetBlk);
+      if (targetBlockIdx < 0) return;
+    }
     const raw  = data.content.find(b => b.type === "text")?.text || "";
 
     const parsed = parseStripsReply(raw, getGameName(targetGame || activeGame));
@@ -10942,7 +10974,7 @@ async function processImage(file, targetGame, targetBlockIdx, opts) {
       if (!allowSplit) throw new Error("uventet svar fra lesingen");
       setLabel("Deler opp bildet…");
       const arks = await queueSheetsFromPhoto(
-        file, parsed, targetGame || activeGame, targetBlk);
+        file, parsed, targetGame || activeGame, targetBlk, (opts && opts.round) || _round);
       if (arks) return;                 // handed on; nothing failed here
       throw new Error("fant ikke arkene i bildet");
     }
@@ -12074,71 +12106,106 @@ function updateUploadTitle() {
   } else {
     title.textContent = `Skann ark — ${getGameName(activeGame)}${blockLabel}`;
   }
-  const n = _multiBatch ? _multiBatch.length : 0;
+  if (_showPapersWhenRead) {
+    title.textContent = "Leser arkene…";
+    sub.textContent = "De vises her så snart det første er lest";
+    return;
+  }
+  const n = inRound(blocks[activeBlockIdx]) ? _round.blocks.length : 0;
   sub.textContent = n > 1
     ? `${n} blokker i runden · legg frem neste spill på alle og ta ett bilde`
     : "Ett ark, eller flere side om side — appen finner selv ut hvor mange";
+}
 
-  // "Ferdig" shortcut — an escape hatch from the empty block the app opened
-  // by itself after a scan batch, so it's shown on exactly that screen. On a
-  // block the user navigated to on purpose it's just noise. Still requires a
-  // paper to exist somewhere, or there'd be nothing to show.
-  const finishBtn = document.getElementById("btn-finish-scanning");
-  if (finishBtn) {
-    const anyPaper = blocks.some(blk =>
-      getGameIds().some(g => blk.gameState[g] && blk.gameState[g].strips));
-    const autoOpened = (_autoOpenedBlockIdx === activeBlockIdx) || !!_multiBatch;
-    finishBtn.style.display = (anyPaper && autoOpened) ? "block" : "none";
+// "Skann + neste blokk": send the photos taken so far and carry straight on
+// with the next block. In the camera it stays open.
+function scanAndNextBlock() {
+  const doneIdx = activeBlockIdx;
+  if (!sendPendingPhotos()) return;
+  // Whatever is still being read belongs to the blocks just sent; the next
+  // photos start a round of their own.
+  resetMultiBatch();
+  // Prefer a block already standing empty over making yet another one.
+  const emptyIdx = findEmptyBlockIdx(doneIdx);
+  if (emptyIdx >= 0) switchBlock(emptyIdx); else addBlock();
+  // Set after the switch, which clears the flag on every block change.
+  _autoOpenedBlockIdx = activeBlockIdx;
+  activeGame = getGameIds()[0];
+  refreshGameTabs();
+  document.getElementById("phone-pending").style.display = "none";
+  document.getElementById("phone-paper").style.display   = "none";
+  document.getElementById("phone-upload").style.display  = "flex";
+  updateUploadTitle();
+  updateCamHint();
+  if (document.getElementById("camera-overlay").style.display === "flex") {
+    renderCamThumbs();
+    showCamConfirm(`Blokk ${doneIdx + 1}`, `Blokk ${activeBlockIdx + 1} · ${getGameName(activeGame)}`);
   }
 }
 
-// Leave the scan view and show the user's papers. If the active block has no
-// paper, switch to the first block that does. switchBlock/renderActiveGame
-// hide the upload view when a paper exists.
+// "Skann og avslutt": send the photos taken so far, if any, and show the
+// user's papers.
 function finishScanning() {
-  // The last place a missing ark could slip past as "done". Blocking here is
-  // the point: the user is leaving the scan flow, and after this the hole is
-  // only found mid-game.
-  const issues = unackedScanIssues();
-  if (issues.length) {
-    const lines = issues.map(o =>
-      '• ' + blockLabelFor(o.idx) + ': ' +
-      o.missing.map(g => blockMissingLabel(o.blk, g)).join(', ')).join('\n');
-    const go = confirm('Noen ark ble ikke lest:\n\n' + lines +
-      '\n\nAvbryt for å skanne dem på nytt, eller OK for å fortsette uten dem.');
-    if (!go) {
-      goFixScan(issues[0].idx, issues[0].missing[0]);
-      return;
+  sendPendingPhotos();
+  document.getElementById("phone-pending").style.display = "none";
+  // Blocks are a connected-mode concept; manual mode has just the one.
+  if (!manualMode) {
+    // Nothing was photographed for the block on screen? Drop it so it doesn't
+    // linger as a blank tab.
+    const here = blocks[activeBlockIdx];
+    const dropIfEmpty = () => {
+      const i = blocks.indexOf(here);
+      if (i >= 0 && blocks.length > 1 && blockIsEmptyIdle(here)) removeBlock(i);
+    };
+    dropIfEmpty();
+    // The last place a missing ark could slip past as "done". Blocking here is
+    // the point: the user is leaving the scan flow, and after this the hole is
+    // only found mid-game. (The photos just sent aren't read yet — if one of
+    // those fails, the warning banner says so.)
+    const issues = unackedScanIssues();
+    if (issues.length) {
+      const lines = issues.map(o =>
+        '• ' + blockLabelFor(o.idx) + ': ' +
+        o.missing.map(g => blockMissingLabel(o.blk, g)).join(', ')).join('\n');
+      const go = confirm('Noen ark ble ikke lest:\n\n' + lines +
+        '\n\nAvbryt for å skanne dem på nytt, eller OK for å fortsette uten dem.');
+      if (!go) {
+        goFixScan(issues[0].idx, issues[0].missing[0]);
+        return;
+      }
+      issues.forEach(o => {
+        o.blk._scanAck = o.blk._scanAck || {};
+        o.missing.forEach(g => { o.blk._scanAck[g] = true; });
+      });
+      refreshScanWarning();
     }
-    issues.forEach(o => {
-      o.blk._scanAck = o.blk._scanAck || {};
-      o.missing.forEach(g => { o.blk._scanAck[g] = true; });
-    });
-    refreshScanWarning();
+    dropIfEmpty();   // a block where nothing could be read, now waved through
   }
-  // The blocks on the table are about to be put away: the next round starts
-  // over, however many blocks it turns out to have.
-  resetMultiBatch();
-  const activeHasPaper = getGameIds().some(g =>
-    gameState[g] && gameState[g].strips);
-  if (activeHasPaper) {
-    document.getElementById("phone-upload").style.display = "none";
-    renderActiveGame();
+  showScannedPapers();
+}
+
+// Show the papers: the block on screen if it has any, else the first that
+// does. With everything still being read, wait — settleBlockScans calls back
+// here as the arks come in.
+function showScannedPapers() {
+  const hasPaper = blk => getGameIds().some(g => blk.gameState[g] && blk.gameState[g].strips);
+  const here = blocks[activeBlockIdx];
+  const idx = (manualMode || hasPaper(here)) ? activeBlockIdx : blocks.findIndex(hasPaper);
+  _showPapersWhenRead = false;
+  if (idx >= 0 && hasPaper(blocks[idx])) {
+    // switchBlock also moves to a game that has its ark.
+    if (manualMode) {
+      if (!gameState[activeGame].strips) activeGame = getGameIds().find(g => gameState[g].strips);
+      renderActiveGame();
+    } else {
+      switchBlock(idx);
+    }
     return;
   }
-  // The active block has no scanned arks. Drop it so an abandoned empty block
-  // doesn't linger as a blank tab — but only when there's another block to
-  // keep and nothing still queued for OCR.
-  const hasPending = Object.keys(pendingPhotos).length > 0;
-  if (blocks.length > 1 && !hasPending && !blockScanBusy(blocks[activeBlockIdx])) {
-    removeBlock(activeBlockIdx);
-  }
-  const targetBlock = blocks.findIndex(blk =>
-    getGameIds().some(g => blk.gameState[g] && blk.gameState[g].strips));
-  if (targetBlock >= 0) {
-    switchBlock(targetBlock);
-    document.getElementById("phone-upload").style.display = "none";
-  }
+  _showPapersWhenRead = blocks.some(blockScanBusy);
+  document.getElementById("phone-paper").style.display  = "none";
+  document.getElementById("phone-upload").style.display = "flex";
+  updateUploadTitle();
 }
 
 // ── In-page camera ───────────────────────────────────────────
@@ -12147,6 +12214,7 @@ function finishScanning() {
 // capture) when getUserMedia is unavailable or the user blocks the camera.
 let _camStream = null;
 let _camFacing = "environment";   // back camera by default
+let _camEncoding = Promise.resolve();   // settles once the last photo is saved
 
 // Queue a captured/picked photo for the active game and show the pending
 // screen. Shared by the live camera and the gallery/native-picker fallback.
@@ -12192,6 +12260,7 @@ async function startCamStream() {
 }
 
 async function openCamera() {
+  _showPapersWhenRead = false;   // scanning again — don't pull the user away
   // No live-camera support (old browser, insecure context) → native picker.
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     nativeCameraFallback();
@@ -12246,14 +12315,15 @@ function clearCamThumbUrls() {
   _camThumbUrls = {};
 }
 
-// Enable "Prosesser" as soon as there's at least one queued shot, and show the
-// count so a multi-game run reads at a glance.
-function updateCamProcessBtn() {
-  const btn = document.getElementById("cam-process");
-  if (!btn) return;
-  const n = Object.keys(pendingPhotos).length;
-  btn.disabled = n === 0;
-  btn.textContent = n > 1 ? `Prosesser (${n})` : "Prosesser";
+// The two ways on from here, there once a photo is taken. On the block
+// "neste blokk" just opened, the way out is there from the start: that tap
+// may have been one too many.
+function updateCamActions() {
+  const any = Object.keys(pendingPhotos).length > 0;
+  const opened = _autoOpenedBlockIdx === activeBlockIdx;
+  document.getElementById("cam-actions").style.display = (any || opened) ? "flex" : "none";
+  document.getElementById("cam-done").textContent = any ? "Skann og avslutt" : "Ferdig — ingen flere";
+  document.getElementById("cam-next").style.display = (any && !manualMode) ? "" : "none";
 }
 
 function renderCamThumbs() {
@@ -12285,7 +12355,7 @@ function renderCamThumbs() {
     btn.addEventListener("click", () => selectCamGame(id));
     wrap.appendChild(btn);
   });
-  updateCamProcessBtn();
+  updateCamActions();
 }
 
 // Point the shutter at a specific game (e.g. to retake it) without leaving the
@@ -12316,7 +12386,8 @@ async function flipCamera() {
 // The on-phone reader (the same one the block claim uses) watches the
 // camera. When a sheet is fully in view, sharp and held still for two frames
 // running, the photo is taken by itself and the camera moves on to the next
-// game. The photo still goes to Claude as before — the on-phone reader only
+// game. With every game of the block taken it stops and leaves the choice
+// between the next block and being done to the user. The photo still goes to Claude as before — the on-phone reader only
 // decides WHEN, it doesn't do the scanning. A sheet it has already seen —
 // photographed this run, or scanned in any block — is never taken again:
 // right after a shot the same sheet is still in front of the camera, and
@@ -12435,6 +12506,13 @@ async function startAutoShutter() {
       try { await startCamStream(); } catch (e) { await new Promise(r => setTimeout(r, 1000)); continue; }
       if (run !== _autoRun) return;
     }
+    if (pendingPhotos[activeGame] && !nextUnshotGame()) {
+      prevRows = null;
+      since = Date.now();
+      setAutoStatus(manualMode ? 'Alle spill er tatt' : 'Alle spill er tatt — neste blokk, eller avslutt?');
+      await new Promise(r => setTimeout(r, 250));
+      continue;
+    }
     // Full-size still first: if this frame turns out to be the one, it is
     // what gets photographed — not whatever the camera shows by then.
     const vw = video.videoWidth, vh = video.videoHeight;
@@ -12497,7 +12575,7 @@ async function startAutoShutter() {
     } else if (pendingPhotos[activeGame]) {
       // This game already has a photo waiting (AUTO switched on after the
       // shots were taken by hand).
-      setAutoStatus(`${getGameName(activeGame)} har bilde — trykk Prosesser eller velg et annet spill`);
+      setAutoStatus(`${getGameName(activeGame)} har bilde — velg et annet spill`);
       await new Promise(r => setTimeout(r, 1000));
     }
   }
@@ -12513,7 +12591,11 @@ function stopAutoShutter() {
 function updateCamHint() {
   const hint = document.getElementById("cam-hint");
   if (!hint) return;
-  hint.textContent = `Ta bilde av ${getGameName(activeGame)}`;
+  // With "neste blokk" the camera stays open from block to block, so it has
+  // to say which one is up.
+  hint.textContent = (blocks.length > 1 && !manualMode)
+    ? `Blokk ${activeBlockIdx + 1} · ${getGameName(activeGame)}`
+    : `Ta bilde av ${getGameName(activeGame)}`;
 }
 
 // White shutter flash + a short haptic buzz — the unmistakable "photo taken".
@@ -12554,7 +12636,8 @@ function captureCamera(still) {
   canvas.width = w;
   canvas.height = h;
   canvas.getContext("2d").drawImage(src, 0, 0, w, h);
-  canvas.toBlob((blob) => {
+  _camEncoding = new Promise(saved => canvas.toBlob((blob) => {
+    saved();
     if (!blob) { shutter.disabled = false; return; }
     const file = new File([blob], `scan-${Date.now()}.jpg`, { type: "image/jpeg" });
     const savedName = getGameName(activeGame);
@@ -12574,27 +12657,19 @@ function captureCamera(still) {
       updateUploadTitle();
       updateCamHint();
       showCamConfirm(savedName, getGameName(nextEmpty));
-    } else if (_autoOn) {
-      // Auto: the block is complete, so send it off and carry straight on
-      // with the next block's first sheet — no stop between blocks.
-      processAllPending();
-      activeGame = getGameIds().find(g => !gameState[g].strips) || getGameIds()[0];
-      refreshGameTabs();
-      updateUploadTitle();
-      updateCamHint();
-      showCamConfirm(savedName, `Blokk ${activeBlockIdx + 1} · ${getGameName(activeGame)}`);
     } else {
       // Every game has a photo queued. Stay in the camera so the user can
       // review the thumbnails, retake anything that came out wrong, and then
-      // press "Prosesser" themselves.
+      // choose between the next block and being done.
       showCamConfirm(savedName, null);
     }
     renderCamThumbs();       // reflect the new shot + advance the active square
     shutter.disabled = false;   // ready for the next / retake shot
-  }, "image/jpeg", 0.95);
+  }, "image/jpeg", 0.95));
 }
 
 function showPendingScreen() {
+  _showPapersWhenRead = false;   // scanning again — don't pull the user away
   document.getElementById("phone-upload").style.display     = "none";
   document.getElementById("phone-processing").style.display = "none";
   document.getElementById("phone-paper").style.display      = "none";
@@ -12615,6 +12690,7 @@ function showPendingScreen() {
     nextBtn.textContent = "Alle spill har bilde";
     nextBtn.disabled = true;
   }
+  document.getElementById("btn-process-next").style.display = manualMode ? "none" : "";
 }
 
 // ── Flere blokker i ett bilde ─────────────────────────────────
@@ -12630,15 +12706,23 @@ function showPendingScreen() {
 // the photo is straightened before anything is cut out of it, and the sheets
 // are ordered in the straightened frame: left to right as they lie, whichever
 // way the phone was held.
-// The blocks this round's photos map onto, held as block OBJECTS (indices
-// shift when a block is removed). Set by the round's first photo.
-let _multiBatch = null;
-// Games already sent off for this round. A photo on its way to the reader
-// has no strips yet, so without this the camera would offer Spill 1 again.
-let _multiShotGames = new Set();
-// "<place in the round>:<game>" for every ark sent off this round, so a photo
-// that would land on top of one can be spotted as the next block instead.
-let _multiSent = new Set();
+
+// A photo carries its round with it into the scan queue. Photos are still
+// being read when the user moves on to the next block, so "the current round"
+// by the time a reply comes back may be a different one.
+//   home      — the block the round's first photo was taken on
+//   blocks    — the blocks its photos map onto, as block OBJECTS (indices
+//               shift when a block is removed). Set by the first photo read.
+//   shotGames — games already sent off. A photo on its way to the reader has
+//               no strips yet, so without this the camera would offer Spill 1
+//               again.
+//   sent      — "<place in the round>:<game>" for every ark sent off, so a
+//               photo that would land on top of one can be spotted as the
+//               next block instead.
+function newRound() {
+  return { home: null, blocks: null, shotGames: new Set(), sent: new Set() };
+}
+let _round = newRound();
 // Every block a photo's arks have been sent to. A block with arks on the way
 // is not a free block for the next photo, even before they have come back —
 // without this, two photos read at the same time both land on it.
@@ -12646,9 +12730,10 @@ let _multiUsed = new Set();
 
 // Start a fresh round: the next photo decides how many blocks it has.
 function resetMultiBatch() {
-  _multiBatch = null;
-  _multiShotGames = new Set();
-  _multiSent = new Set();
+  _round = newRound();
+}
+function inRound(blk) {
+  return !!_round.blocks && _round.blocks.includes(blk);
 }
 
 // The next game with no ark yet: queued, read, or — in a round — already
@@ -12657,15 +12742,18 @@ function nextUnshotGame() {
   return getGameIds().find(g =>
     !pendingPhotos[g] &&
     !(gameState[g] && gameState[g].strips) &&
-    !_multiShotGames.has(g));
+    !(inRound(blocks[activeBlockIdx]) && _round.shotGames.has(g)));
 }
 
 function blockHasNoPapers(blk) {
   return !!blk && getGameIds().every(g => !(blk.gameState[g] && blk.gameState[g].strips));
 }
 
+// Free to scan into. A block whose reads all failed isn't, until the user has
+// waved that through: it is still waiting to be scanned again.
 function blockIsEmptyIdle(blk) {
-  return blockHasNoPapers(blk) && !blockScanBusy(blk);
+  return blockHasNoPapers(blk) && !blockScanBusy(blk) &&
+    blockMissingGames(blk).every(g => blk._scanAck && blk._scanAck[g]);
 }
 
 // A new empty block without addBlock's switch-and-toast: a round adds
@@ -12680,27 +12768,29 @@ function appendBlock() {
 // photo turned out to hold; once a round has its blocks the count has to
 // match, or it is the photo that is wrong (a block out of frame), not the
 // blocks — the caller says so and the photo is retaken.
-function multiBatchBlocks(n, preferBlk) {
-  if (_multiBatch) {
-    const live = _multiBatch.filter(b => blocks.indexOf(b) >= 0);
-    if (live.length !== _multiBatch.length) _multiBatch = live.length ? live : null;
+function multiBatchBlocks(n, preferBlk, round) {
+  if (round.blocks) {
+    const live = round.blocks.filter(b => blocks.indexOf(b) >= 0);
+    if (live.length !== round.blocks.length) round.blocks = live.length ? live : null;
   }
-  if (_multiBatch) return _multiBatch.length === n ? _multiBatch : null;
+  if (round.blocks) return round.blocks.length === n ? round.blocks : null;
   // Fill the round from blocks that are standing empty — the one the photo
   // was taken on first — before making new ones, so a round never leaves a
   // row of blank tabs behind. That block's own scan is still running (it is
   // this photo), so being busy is no reason to pass it over; arks already on
-  // their way to it are.
+  // their way to it are. The block on screen is left alone unless it is that
+  // one: the user has moved on and is photographing the next block into it.
   const take = [];
-  const first = preferBlk && blocks.indexOf(preferBlk) >= 0 ? preferBlk : blocks[activeBlockIdx];
+  const onScreen = blocks[activeBlockIdx];
+  const first = preferBlk && blocks.indexOf(preferBlk) >= 0 ? preferBlk : onScreen;
   if (blockHasNoPapers(first) && !_multiUsed.has(first)) take.push(first);
   blocks.forEach(blk => {
-    if (take.length < n && !take.includes(blk) &&
+    if (take.length < n && !take.includes(blk) && blk !== onScreen &&
         blockIsEmptyIdle(blk) && !_multiUsed.has(blk)) take.push(blk);
   });
   while (take.length < n) take.push(appendBlock());
   take.forEach(blk => _multiUsed.add(blk));
-  _multiBatch = take;
+  round.blocks = take;
   return take;
 }
 
@@ -12813,11 +12903,11 @@ function groupSheetsByGame(sheets, fallbackGame) {
 // Would this photo land on arks the round has already read? Then it is the
 // next block on the table, not a retake of one that failed — it gets a round
 // of its own and the blocks already scanned are left alone.
-function roundWouldClash(groups) {
-  if (!_multiBatch) return false;
+function roundWouldClash(groups, round) {
+  if (!round.blocks) return false;
   return groups.every(gr => gr.sheets.every((_, i) => {
-    const blk = _multiBatch[i];
-    return blk && _multiSent.has(i + ':' + gr.game) &&
+    const blk = round.blocks[i];
+    return blk && round.sent.has(i + ':' + gr.game) &&
            !(blk._scanFail && blk._scanFail[gr.game]);
   }));
 }
@@ -12972,21 +13062,26 @@ async function cropSheetsFromLayout(file, layout) {
 // block and which game each one is, and send them back through the same
 // queue one at a time — a cut-out ark is just an ordinary photo of an ark.
 // Returns how many went off.
-async function queueSheetsFromPhoto(file, layout, fallbackGame, preferBlk) {
+async function queueSheetsFromPhoto(file, layout, fallbackGame, preferBlk, round) {
   const sheets = await cropSheetsFromLayout(file, layout);
   if (!sheets.length) return 0;
 
   // Where each ark goes is what the paper says, with the camera's own game as
   // the fallback when the reader couldn't make the label out.
   const groups = groupSheetsByGame(sheets, fallbackGame);
-  if (roundWouldClash(groups)) resetMultiBatch();
+  if (roundWouldClash(groups, round)) {
+    // Start the round over in place: the photos sent off with it share it.
+    round.blocks = null;
+    round.shotGames.clear();
+    round.sent.clear();
+  }
 
   const need = Math.max(...groups.map(gr => gr.sheets.length));
   const before = blocks.length;
-  const target = multiBatchBlocks(need, preferBlk);
+  const target = multiBatchBlocks(need, preferBlk, round);
   if (!target) {
     toast('⚠ Bildet viser ' + need + ' blokk' + (need === 1 ? '' : 'er') +
-          ', men runden har ' + _multiBatch.length +
+          ', men runden har ' + round.blocks.length +
           ' — ta bildet på nytt med alle i bildet', 'err', 9000);
     return 0;
   }
@@ -12997,8 +13092,8 @@ async function queueSheetsFromPhoto(file, layout, fallbackGame, preferBlk) {
     const bi = blk ? blocks.indexOf(blk) : -1;
     if (bi < 0) return;
     enqueueScan(sh.file, gr.game, bi, { split: false });
-    _multiShotGames.add(gr.game);
-    _multiSent.add(i + ':' + gr.game);
+    round.shotGames.add(gr.game);
+    round.sent.add(i + ':' + gr.game);
     arks++;
   }));
 
@@ -13011,64 +13106,22 @@ async function queueSheetsFromPhoto(file, layout, fallbackGame, preferBlk) {
   return arks;
 }
 
-async function processAllPending() {
+// Send the photos taken so far off to be read, for the block on screen.
+// Returns how many. They go through the scan queue, so the user can move on
+// to the next block while this one is still being read.
+function sendPendingPhotos() {
+  const blk = blocks[activeBlockIdx];
   const entries = Object.entries(pendingPhotos);
-  if (!entries.length) return;
-
-  // Capture the block this batch belongs to so async API calls write to
-  // the right place even after the user moves on to a new block.
-  const targetBlockIdx = activeBlockIdx;
-
-  // Clear the queue immediately so the user can start scanning the next
-  // block. We hold onto the file refs locally for the parallel scans.
-  const scans = entries.map(([gameKey, file]) => ({ gameKey, file }));
-  scans.forEach(s => { delete pendingPhotos[s.gameKey]; });
-
-  // Into the scan queue: they run in parallel up to a cap, so a second
-  // block can be scanned while this one is still being read.
-  scans.forEach(s => enqueueScan(s.file, s.gameKey, targetBlockIdx));
-
-  document.getElementById("phone-pending").style.display = "none";
-
-  // If every game on the current block is now either scanned or queued,
-  // auto-advance to a fresh new block so the user can keep scanning.
-  // Otherwise stay on the current block's upload screen so they can scan
-  // the remaining games.
-  const blk = blocks[targetBlockIdx];
-  const queuedGames = new Set(scans.map(s => s.gameKey));
-  const allFilled = getGameIds().every(g =>
-    queuedGames.has(g) || (blk.gameState[g] && blk.gameState[g].strips)
-  );
-  if (allFilled) {
-    // Prefer switching to an already-empty block (one with no papers and no
-    // in-flight scans) instead of spawning yet another new block.
-    const emptyIdx = findEmptyBlockIdx(targetBlockIdx);
-    if (emptyIdx >= 0) {
-      switchBlock(emptyIdx);
-      document.getElementById("phone-paper").style.display = "none";
-      document.getElementById("phone-upload").style.display = "flex";
-      toast("Byttet til tom blokk", "ok", 2000);
-    } else {
-      addBlock();
-    }
-    // The user didn't ask for this block — flag it so the scan view offers
-    // the "Ferdig — vis arkene mine" way out. Set after the switch, which
-    // clears the flag on every block change.
-    _autoOpenedBlockIdx = activeBlockIdx;
-    updateUploadTitle();
-  } else {
-    // Show the upload screen for the remaining games in this block
-    const nextEmpty = getGameIds().find(g =>
-      !queuedGames.has(g) && (!blk.gameState[g] || !blk.gameState[g].strips)
-    );
-    if (nextEmpty) {
-      activeGame = nextEmpty;
-      refreshGameTabs();
-    }
-    document.getElementById("phone-upload").style.display = "flex";
-    document.getElementById("phone-paper").style.display = "none";
-    updateUploadTitle();
-  }
+  if (!entries.length) return 0;
+  // A photo of some other block is not part of the round on the table.
+  if (_round.home && _round.home !== blk && !inRound(blk)) resetMultiBatch();
+  if (!_round.home) _round.home = blk;
+  const round = _round;
+  entries.forEach(([gameKey, file]) => {
+    delete pendingPhotos[gameKey];
+    enqueueScan(file, gameKey, activeBlockIdx, { round });
+  });
+  return entries.length;
 }
 
 function updateRekkeLabel() {
