@@ -280,43 +280,45 @@ body.start-parked #rekke-buttons { display: none !important; }
   align-items: center;
   justify-content: center;
 }
+.cam-view {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
 #camera-video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   background: #000;
 }
 .cam-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0 24px;
 }
 .cam-bar-top {
-  top: 0;
-  height: calc(60px + env(safe-area-inset-top));
-  padding-top: env(safe-area-inset-top);
   justify-content: space-between;
-  background: linear-gradient(to bottom, rgba(0,0,0,0.55), transparent);
+  gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top)) 12px 6px;
 }
+.cam-top-right { display: flex; align-items: center; gap: 8px; }
 .cam-bar-bottom {
-  bottom: 0;
-  flex-direction: column;
-  gap: 14px;
-  min-height: calc(140px + env(safe-area-inset-bottom));
-  padding-top: 14px;
-  padding-bottom: calc(14px + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  background: linear-gradient(to top, rgba(0,0,0,0.55), transparent);
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
 }
 .cam-hint {
   color: rgba(255,255,255,0.85);
   font-family: var(--mono);
   font-size: 0.8rem;
   letter-spacing: 0.04em;
+  text-align: center;
 }
 .cam-btn {
   background: rgba(0,0,0,0.35);
@@ -333,6 +335,7 @@ body.start-parked #rekke-buttons { display: none !important; }
 }
 .cam-btn:active { background: rgba(255,255,255,0.2); }
 #cam-shutter {
+  flex: 0 0 auto;
   width: 74px;
   height: 74px;
   border-radius: 50%;
@@ -343,17 +346,24 @@ body.start-parked #rekke-buttons { display: none !important; }
 }
 #cam-shutter:active { transform: scale(0.92); }
 #cam-shutter:disabled { opacity: 0.4; }
-.cam-bottom-inner {
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+/* Equal-width flanks keep the shutter centred whether or not they are filled. */
+.cam-side-slot { flex: 1 1 0; max-width: 170px; min-width: 0; display: flex; }
+/* A phone held sideways has no height to spare: the bars go to the sides. */
+@media (orientation: landscape) and (max-height: 540px) {
+  #camera-overlay { flex-direction: row; }
+  .cam-view { width: auto; height: 100%; }
+  .cam-bar { width: auto; height: 100%; flex-direction: column; }
+  .cam-bar-top {
+    width: calc(76px + env(safe-area-inset-left));
+    padding: 10px 6px 10px calc(6px + env(safe-area-inset-left));
+  }
+  .cam-top-right { flex-direction: column; }
+  .cam-bar-bottom {
+    width: calc(132px + env(safe-area-inset-right));
+    padding: 10px calc(8px + env(safe-area-inset-right)) 10px 8px;
+  }
+  .cam-side-slot { width: 100%; align-items: center; }
 }
-/* Equal-width flanks keep the shutter optically centred beside AUTO. */
-.cam-side-slot { flex: 1 1 0; display: flex; align-items: center; min-width: 0; }
-.cam-side-slot-left  { justify-content: flex-start; }
-.cam-side-slot-right { justify-content: flex-end; }
 
 /* AUTO — the camera takes each sheet's photo itself (see autoShutter). */
 .cam-auto-btn {
@@ -371,9 +381,11 @@ body.start-parked #rekke-buttons { display: none !important; }
 .cam-auto-status {
   position: absolute;
   left: 50%;
-  top: calc(66px + env(safe-area-inset-top));
+  top: 8px;
   transform: translateX(-50%);
-  max-width: calc(100% - 120px);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
   padding: 7px 14px;
   border-radius: 16px;
   background: rgba(0,0,0,0.6);
@@ -386,30 +398,24 @@ body.start-parked #rekke-buttons { display: none !important; }
 .cam-auto-status.is-warn { color: var(--gold); }
 .cam-auto-status:empty { display: none; }
 
-/* What to do with the shots taken so far: send them and carry on with the
-   next block, or send them and be done. Only there once there is something
-   to send, so the view stays clear while framing the first sheet. */
-.cam-actions {
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  gap: 10px;
-}
+/* The two ways on, either side of the shutter. Two lines each, so they fit
+   beside it on a narrow phone. */
 .cam-action {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 46px;
+  min-height: 54px;
   background: rgba(0,0,0,0.6);
   color: #fff;
   border: 1.5px solid rgba(255,255,255,0.55);
-  border-radius: 23px;
+  border-radius: 18px;
   font-family: var(--display);
-  font-size: 0.9rem;
-  letter-spacing: 0.04em;
+  font-size: 0.86rem;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  padding: 0 6px;
+  text-wrap: balance;
+  padding: 6px 8px;
   cursor: pointer;
-  white-space: nowrap;
 }
 .cam-action-next { background: var(--gold); color: var(--ink); border-color: var(--gold); }
 .cam-action:active { transform: scale(0.96); }
@@ -417,11 +423,10 @@ body.start-parked #rekke-buttons { display: none !important; }
 /* Per-game thumbnails, stacked vertically down the RIGHT edge. The bingo
    paper being photographed sits in the middle of the frame, so a bottom row
    of thumbnails covered exactly what you were aiming at — pinning them to the
-   right (empty) side keeps the block clear while framing. Vertically centred
-   between the top and bottom camera bars. */
+   right (empty) side keeps the block clear while framing. */
 .cam-thumbs {
   position: absolute;
-  right: calc(8px + env(safe-area-inset-right));
+  right: 8px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -429,8 +434,6 @@ body.start-parked #rekke-buttons { display: none !important; }
   gap: 8px;
   align-items: flex-end;
   justify-content: center;
-  /* Keep a tall 4-game stack from sliding under the top/bottom bars. */
-  max-height: calc(100% - 240px);
   z-index: 2;
   pointer-events: none;   /* only the buttons themselves are tappable */
 }
@@ -4119,32 +4122,37 @@ header { padding: 7px 13px; gap: 5px 7px; }
 
     <!-- In-page camera viewfinder — take the photo without leaving the site -->
     <div id="camera-overlay">
-      <video id="camera-video" playsinline autoplay muted></video>
       <!-- Shutter flash + big "saved, next game" confirmation card -->
       <div id="cam-flash"></div>
       <div id="cam-confirm"></div>
       <div class="cam-bar cam-bar-top">
         <button type="button" id="cam-close" class="cam-btn" aria-label="Lukk kamera">✕</button>
         <span class="cam-hint" id="cam-hint">Fyll rammen med bingoarket</span>
-        <button type="button" id="cam-flip" class="cam-btn" aria-label="Bytt kamera">🔄</button>
-      </div>
-      <!-- Thumbnails of every game's shot. Tap one to jump back and retake it
-           before processing — no more losing a photo by closing the camera. -->
-      <div id="cam-thumbs" class="cam-thumbs"></div>
-      <div id="cam-auto-status" class="cam-auto-status"></div>
-      <div class="cam-bar cam-bar-bottom">
-        <div id="cam-actions" class="cam-actions" style="display:none">
-          <button type="button" id="cam-done" class="cam-action">Skann og avslutt</button>
-          <button type="button" id="cam-next" class="cam-action cam-action-next">Skann + neste blokk</button>
+        <div class="cam-top-right">
+          <button type="button" id="cam-auto" class="cam-auto-btn" aria-pressed="true"
+                  title="Ta bildet automatisk når arket holdes stille">AUTO</button>
+          <button type="button" id="cam-flip" class="cam-btn" aria-label="Bytt kamera">🔄</button>
         </div>
-        <div class="cam-bottom-inner">
-          <div class="cam-side-slot cam-side-slot-left">
-            <button type="button" id="cam-auto" class="cam-auto-btn" aria-pressed="true"
-                    title="Ta bildet automatisk når arket holdes stille">AUTO</button>
-          </div>
-          <button type="button" id="cam-shutter" aria-label="Ta bilde"></button>
-          <div class="cam-side-slot cam-side-slot-right">
-          </div>
+      </div>
+      <!-- The picture has this space to itself: the bars sit above and below
+           it, never on top, so what is seen here is what is photographed. -->
+      <div class="cam-view">
+        <video id="camera-video" playsinline autoplay muted></video>
+        <!-- Thumbnails of every game's shot. Tap one to jump back and retake it
+             before processing — no more losing a photo by closing the camera. -->
+        <div id="cam-thumbs" class="cam-thumbs"></div>
+        <div id="cam-auto-status" class="cam-auto-status"></div>
+      </div>
+      <!-- What to do with the shots taken so far sits either side of the
+           shutter: send them and be done, or send them and carry on with the
+           next block. The space is kept free until there is something to send. -->
+      <div class="cam-bar cam-bar-bottom">
+        <div class="cam-side-slot">
+          <button type="button" id="cam-done" class="cam-action" style="display:none">Skann og avslutt</button>
+        </div>
+        <button type="button" id="cam-shutter" aria-label="Ta bilde"></button>
+        <div class="cam-side-slot">
+          <button type="button" id="cam-next" class="cam-action cam-action-next" style="display:none">Skann + neste blokk</button>
         </div>
       </div>
     </div>
@@ -10615,10 +10623,15 @@ function setConnStatus(state, label) {
   });
 }
 
-// Opus 4.8 is the only model that reads the bingo strips reliably, so it's
-// hardcoded (the model picker was removed). The layout pass that finds the
-// blocks in a multi-block photo uses it too.
-const SCAN_MODEL = "claude-opus-4-8";
+// Picked by scanning 13 test photos with five models (scan-test/, 2026-12-21):
+// Sonnet 5.6 read every sheet right, where Opus 4.8 put numbers in the wrong
+// rows on two of them. The layout pass that finds the blocks in a multi-block
+// photo uses it too.
+const SCAN_MODEL = "claude-sonnet-5-6";
+// This model always thinks before it answers. Low effort keeps that short,
+// and SCAN_MAX_TOKENS has to hold the thinking as well as the answer.
+const SCAN_EFFORT = "low";
+const SCAN_MAX_TOKENS = 12000;
 
 // Track how many background OCR scans are running so the corner badge
 // can show progress and finished scans don't fight foreground UI.
@@ -10941,7 +10954,8 @@ async function processImage(file, targetGame, targetBlockIdx, opts) {
       },
       body: JSON.stringify({
         model: scanModel,
-        max_tokens: 3000,
+        max_tokens: SCAN_MAX_TOKENS,
+        output_config: { effort: SCAN_EFFORT },
         messages: [{
           role: "user",
           content: [
@@ -12321,8 +12335,9 @@ function clearCamThumbUrls() {
 function updateCamActions() {
   const any = Object.keys(pendingPhotos).length > 0;
   const opened = _autoOpenedBlockIdx === activeBlockIdx;
-  document.getElementById("cam-actions").style.display = (any || opened) ? "flex" : "none";
-  document.getElementById("cam-done").textContent = any ? "Skann og avslutt" : "Ferdig — ingen flere";
+  const done = document.getElementById("cam-done");
+  done.style.display = (any || opened) ? "" : "none";
+  done.textContent = any ? "Skann og avslutt" : "Ferdig — ingen flere";
   document.getElementById("cam-next").style.display = (any && !manualMode) ? "" : "none";
 }
 
@@ -12383,21 +12398,35 @@ async function flipCamera() {
 }
 
 // ── Auto-shutter ──────────────────────────────────────────────
-// The on-phone reader (the same one the block claim uses) watches the
-// camera. When a sheet is fully in view, sharp and held still for two frames
-// running, the photo is taken by itself and the camera moves on to the next
-// game. With every game of the block taken it stops and leaves the choice
-// between the next block and being done to the user. The photo still goes to Claude as before — the on-phone reader only
-// decides WHEN, it doesn't do the scanning. A sheet it has already seen —
-// photographed this run, or scanned in any block — is never taken again:
-// right after a shot the same sheet is still in front of the camera, and
-// starting a new block the last sheet of the previous one often is too.
+// Watches the camera and takes the photo by itself once a whole sheet is in
+// view, sharp and held still, then moves on to the next game. With every game
+// of the block taken it stops and leaves the choice between the next block
+// and being done to the user. The photo still goes to Claude as before —
+// nothing here reads a number.
+//
+// It used to: the on-phone text reader had to read the sheet twice over
+// before the photo was taken, which was slower than pressing the shutter.
+// What it needs to know is only WHERE there are numbers. A sheet is 18 rows
+// by 9 columns with exactly 5 numbers in every row, so finding that pattern
+// says the whole sheet is there, and which of the 162 cells are filled tells
+// one sheet from another. That takes a few hundredths of a second.
+//
+// A sheet it has already seen — photographed this run, or scanned in any
+// block — is never taken again: right after a shot the same sheet is still in
+// front of the camera, and starting a new block the last sheet of the
+// previous one often is too.
 let _autoOn = (() => { try { return localStorage.getItem('bv_autoShutter') !== '0'; } catch (e) { return true; } })();
 let _autoRun = 0;
-let _autoLastRows = null;   // rows read off the most recent sheet frame
-let _autoLastAt = 0;
-const _autoShots = {};      // "blockIdx:game" → rows read off the sheet shot for it
-const AUTO_READY_ROWS = 7;  // rows that read like a real row, per frame
+let _autoAwaitChange = false;   // the last shot's pattern couldn't be found; wait for that sheet to go
+const _autoShots = {};          // "blockIdx:game" → pattern of the sheet shot for it
+const AUTO_FRAME = 800;         // px on the long side of the frame that is checked
+const AUTO_STILL = 0.007;       // movement per 100 ms, as a share of the frame, that counts as still
+const AUTO_CALM = 90;           // ms it has to lie still for
+const AUTO_SHARP = 0.30;        // edge steepness of print in focus (see sheetSharpness)
+const AUTO_SHARP_MIN = 0.13;    // softest print worth photographing, once it stops getting sharper
+const AUTO_MIN_HEIGHT = 0.42;   // the sheet's share of the frame; smaller is too far away
+const AUTO_BESIDE = 25;         // digits beside the sheet that mean more than one ark (a lone one has 0 or 1)
+const AUTO_SAME_CELLS = 120;    // of 162 cells alike: the same sheet (two different ones share about 82)
 
 function syncAutoBtn() {
   const btn = document.getElementById('cam-auto');
@@ -12408,176 +12437,440 @@ function syncAutoBtn() {
 function setAutoStatus(text, warn) {
   const el = document.getElementById('cam-auto-status');
   if (!el) return;
-  el.textContent = text;
+  if (el.textContent !== text) el.textContent = text;
   el.classList.toggle('is-warn', !!warn);
 }
 
-// The rows as printed: numbers grouped into lines, each line kept as its
-// longest run of rising tens columns (one number per column). A line that
-// yields 4–5 such numbers reads like a real row of the sheet.
-function sheetRowsFromTokens(tokens) {
-  const nums = tokens.filter(k => k.t.length <= 2 && k.n >= 1 && k.n <= 90);
-  if (!nums.length) return [];
-  const hs = nums.map(k => k.h).sort((a, b) => a - b);
-  const h = hs[hs.length >> 1];
-  const lines = [];
-  nums.slice().sort((a, b) => a.y - b.y).forEach(k => {
-    const line = lines.find(l => Math.abs(l.y - k.y) <= h * 0.6);
-    if (line) { line.ks.push(k); line.y = (line.y * (line.ks.length - 1) + k.y) / line.ks.length; }
-    else lines.push({ y: k.y, ks: [k] });
-  });
-  const col = n => Math.min(Math.floor(n / 10), 8);
-  const rows = [];
-  lines.forEach(l => {
-    const seq = l.ks.slice().sort((a, b) => a.x - b.x).map(k => k.n);
-    // longest strictly rising-by-column subsequence
-    const best = seq.map(() => 1), prev = seq.map(() => -1);
-    for (let i = 0; i < seq.length; i++) for (let j = 0; j < i; j++) {
-      if (col(seq[j]) < col(seq[i]) && best[j] + 1 > best[i]) { best[i] = best[j] + 1; prev[i] = j; }
+// Every ink blob in a frame that could be a digit. Ink is judged against the
+// tone around it, by the same rule as binarizeClaimFrame — done here straight
+// on the pixels, because this runs many times a second on a phone.
+let _inkBuf = null;
+function sheetInkBlobs(px, w, h) {
+  const N = w * h, W1 = w + 1;
+  if (!_inkBuf || _inkBuf.N !== N || _inkBuf.w !== w) {
+    _inkBuf = { N, w, gray: new Uint8Array(N), sums: new Int32Array(W1 * (h + 1)), ink: new Uint8Array(N), stack: new Int32Array(N) };
+  }
+  const { gray, sums, ink, stack } = _inkBuf;
+  for (let y = 0, i = 0; y < h; y++) {
+    let run = 0;
+    for (let x = 0; x < w; x++, i++) {
+      const j = i * 4, v = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
+      gray[i] = v; run += v;
+      sums[(y + 1) * W1 + x + 1] = sums[y * W1 + x + 1] + run;
     }
-    let end = best.indexOf(Math.max(...best));
-    const row = [];
-    while (end >= 0) { row.unshift(seq[end]); end = prev[end]; }
-    if (row.length >= 4 && row.length <= 5) rows.push(row);
-  });
-  return rows;
+  }
+  const r = Math.max(8, Math.round(Math.min(w, h) / 24));
+  for (let y = 0, i = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1), a = y0 * W1, b = y1 * W1;
+    for (let x = 0; x < w; x++, i++) {
+      const x0 = x > r ? x - r : 0, x1 = x + r + 1 < w ? x + r + 1 : w;
+      const sum = sums[b + x1] - sums[a + x1] - sums[b + x0] + sums[a + x0];
+      ink[i] = gray[i] * (x1 - x0) * (y1 - y0) < sum * CLAIM_INK ? 1 : 0;
+    }
+  }
+  const minH = Math.max(w, h) * 0.008, maxH = Math.max(w, h) * 0.06;
+  const out = [];
+  for (let i = 0; i < N; i++) {
+    if (!ink[i]) continue;
+    let sp = 0, n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    stack[sp++] = i; ink[i] = 0;      // wiped as it is counted
+    while (sp) {
+      const p = stack[--sp], x = p % w, y = (p / w) | 0;
+      n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0     && ink[p - 1]) { ink[p - 1] = 0; stack[sp++] = p - 1; }
+      if (x < w - 1 && ink[p + 1]) { ink[p + 1] = 0; stack[sp++] = p + 1; }
+      if (y > 0     && ink[p - w]) { ink[p - w] = 0; stack[sp++] = p - w; }
+      if (y < h - 1 && ink[p + w]) { ink[p + w] = 0; stack[sp++] = p + w; }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    // Two digits printed close may run together, so up to twice as wide as tall.
+    if (bh < minH || bh > maxH || bw > bh * 2 || n < bh * bh * 0.1) continue;
+    out.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: bw, h: bh });
+  }
+  return out;
 }
 
-// Two frames show the same sheet when most rows of one turn up in the other.
-function sameSheetRows(a, b) {
-  const keyset = rows => new Set(rows.map(r => r.join(',')));
-  const kb = keyset(b);
-  let shared = 0;
-  a.forEach(r => {
-    if (kb.has(r.join(','))) { shared++; return; }
-    // a row read with one number fewer still counts
-    if (b.some(o => r.filter(n => o.includes(n)).length >= Math.min(r.length, o.length) - 1 &&
-                    Math.min(r.length, o.length) >= 4)) shared++;
+// Least squares for u ≈ a + bx + cy + dxy, by elimination.
+function fitBilinear(pts) {
+  const A = Array.from({ length: 4 }, () => new Float64Array(5));
+  pts.forEach(p => {
+    const f = [1, p.x, p.y, p.x * p.y];
+    for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) A[i][j] += f[i] * f[j]; A[i][4] += f[i] * p.c; }
   });
-  return shared >= Math.min(a.length, b.length) * 0.5;
+  for (let i = 0; i < 4; i++) {
+    let m = i;
+    for (let r = i + 1; r < 4; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    if (Math.abs(A[m][i]) < 1e-9) return null;
+    [A[i], A[m]] = [A[m], A[i]];
+    for (let r = 0; r < 4; r++) {
+      if (r === i) continue;
+      const k = A[r][i] / A[i][i];
+      for (let c = i; c < 5; c++) A[r][c] -= k * A[i][c];
+    }
+  }
+  return A.map((r, i) => r[4] / r[i]);
 }
 
-function rememberShotSheet(blockIdx, game) {
-  // Rows from a frame read in the last moment are this sheet's.
-  if (_autoLastRows && Date.now() - _autoLastAt < 2500) {
-    _autoShots[blockIdx + ':' + game] = _autoLastRows;
+// Find the 18 × 9 pattern of a sheet among the blobs. Returns
+//   cells  — 162 ones and zeros, a one where a number is printed
+//   x, y   — the middle of the sheet, in shares of the frame
+//   height — its height as a share of the frame's
+//   inView — the control numbers down its left side are in the picture too
+// or null when there is no whole sheet to be seen.
+function sheetPattern(blobs, w, h) {
+  const med = a => a.sort((p, q) => p - q)[a.length >> 1];
+  if (blobs.length < 90) return null;
+  let H = med(blobs.map(b => b.h));
+  let ds = blobs.filter(b => b.h > H * 0.65 && b.h < H * 1.5);
+  if (ds.length < 90) return null;
+  H = med(ds.map(b => b.h));
+
+  // Level it: at the right angle the digits pile up in rows.
+  let ang = 0, top = -1;
+  for (let a = -24; a <= 24; a++) {
+    const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180);
+    const bins = new Map();
+    let score = 0;
+    ds.forEach(b => { const k = Math.round((b.y * c - b.x * s) / (H * 0.5)); bins.set(k, (bins.get(k) || 0) + 1); });
+    bins.forEach(v => { score += v * v; });
+    if (score > top) { top = score; ang = a * Math.PI / 180; }
+  }
+  const s = Math.sin(ang), c = Math.cos(ang);
+  ds = ds.map(b => ({ x: b.x * c + b.y * s, y: b.y * c - b.x * s, w: b.w }))
+         .sort((a, b) => a.x - b.x);
+
+  // Rows, followed from left to right so a curled or slanted sheet still
+  // comes out as one row each. Digits side by side are one number.
+  const lines = [];
+  ds.forEach(b => {
+    let line = null, near = H * 0.5;
+    lines.forEach(l => { const dy = Math.abs(l.last - b.y); if (dy < near) { near = dy; line = l; } });
+    if (!line) lines.push(line = { last: b.y, nums: [] });
+    line.last = b.y;
+    const p = line.nums[line.nums.length - 1];
+    if (p && (b.x - b.w / 2) - p.x1 < H * 0.25) p.x1 = Math.max(p.x1, b.x + b.w / 2);
+    else line.nums.push({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, y: b.y });
+  });
+  const rows = lines.filter(l => l.nums.length >= 3).map(l => {
+    l.nums.forEach(n => { n.x = (n.x0 + n.x1) / 2; });
+    l.y = l.nums.reduce((t, n) => t + n.y, 0) / l.nums.length;
+    return l;
+  }).sort((a, b) => a.y - b.y);
+  if (rows.length < 18) return null;
+
+  // Print above or below the grid can look like a row too: take the 18 in a
+  // row that look most like a sheet.
+  let best = null;
+  for (let i = 0; i + 18 <= rows.length; i++) {
+    const score = rows.slice(i, i + 18).reduce((t, r) =>
+      t + (r.nums.length === 5 ? 2 : r.nums.length === 6 || r.nums.length === 7 ? 1 : 0), 0);
+    if (!best || score > best.score) best = { i, score };
+  }
+  const grid = rows.slice(best.i, best.i + 18);
+
+  // Columns. Each strip has numbers in its first and last column, which
+  // gives a first guess; the fit then settles on all the numbers together.
+  const mid = l => (Math.min(...l) + Math.max(...l)) / 2;
+  const ends = [];
+  for (let i = 0; i < 18; i += 3) {
+    const xs = grid.slice(i, i + 3).flatMap(r => r.nums.map(n => n.x));
+    ends.push({ y: grid[i + 1].y, a: Math.min(...xs), b: Math.max(...xs) });
+  }
+  const line = key => {     // the middling slope, so one odd strip can't tip it
+    const sl = [];
+    ends.forEach((p, i) => ends.slice(i + 1).forEach(q => sl.push((q[key] - p[key]) / (q.y - p.y || 1))));
+    const m = med(sl), k = med(ends.map(p => p[key] - m * p.y));
+    return y => k + m * y;
+  };
+  const left = line('a'), right = line('b'), nx = w, ny = h;
+  // Large control numbers are taken for numbers too, and then they are what
+  // is furthest left, not the first column. Try it both ways.
+  return columns(0) || columns(-0.9);
+
+  function columns(lead) {
+    let colOf = (x, y) => lead + (x - left(y)) / ((right(y) - left(y)) || 1) * (8 - lead);
+    for (let pass = 0; pass < 2; pass++) {
+      const pts = [];
+      grid.forEach(r => r.nums.forEach(n => {
+        const u = colOf(n.x, n.y), k = Math.round(u);
+        if (k >= 0 && k <= 8 && Math.abs(u - k) < 0.42) pts.push({ x: n.x / nx, y: n.y / ny, c: k });
+      }));
+      if (pts.length < 75) return null;
+      const f = fitBilinear(pts);
+      if (!f) return null;
+      colOf = (x, y) => f[0] + f[1] * x / nx + f[2] * y / ny + f[3] * (x / nx) * (y / ny);
+    }
+
+    const cells = new Uint8Array(162);
+    let good = 0, off = 0, count = 0;
+    for (let r = 0; r < 18; r++) {
+      const cols = new Set();
+      grid[r].nums.forEach(n => {
+        const u = colOf(n.x, n.y), k = Math.round(u);
+        if (k < 0 || k > 8) return;             // clutter beside the sheet
+        cols.add(k); off += Math.abs(u - k); count++;
+      });
+      cols.forEach(k => { cells[r * 9 + k] = 1; });
+      if (cols.size === 5) good++;
+      else if (cols.size < 4 || cols.size > 6) return null;
+    }
+    if (good < 16 || off / count > 0.2) return null;
+
+    // Is there room for the control numbers beside the first column?
+    const xAt = (u, y) => {
+      const u0 = colOf(0, y), per = (colOf(nx, y) - u0) / nx;
+      return (u - u0) / per;
+    };
+    const inside = [grid[0], grid[17]].every(r => [-1.05, 8.5].every(u => {
+      const y = r.y, x = xAt(u, y);
+      const px = x * c - y * s, py = x * s + y * c;
+      return px >= 0 && px <= w && py >= H * 0.5 && py <= h - H * 0.5;
+    }));
+    const cy = mid([grid[0].y, grid[17].y]), cx = xAt(4, cy);
+    return {
+      cells, inView: inside,
+      x: (cx * c - cy * s) / w, y: (cx * s + cy * c) / h,
+      height: (grid[17].y - grid[0].y) / h,
+    };
   }
 }
 
-// Every sheet already seen, in the shape claimScoreFrame matches against:
-// all scanned papers in every block, plus the rows read off photos taken
-// this run that haven't come back from scanning yet.
-function autoKnownSheets() {
-  const idx = [];
-  blocks.forEach((blk, bi) => getGameIds().forEach(g => {
-    const st = blk.gameState[g] && blk.gameState[g].strips;
-    if (!st) return;
-    const rows = [];
-    st.forEach(strip => (strip.rows || []).forEach(r => rows.push(r.map(Number))));
-    idx.push({ pid: bi + ':' + g, ids: new Set(), rows });
-  }));
-  Object.entries(_autoShots).forEach(([pid, rows]) => {
-    if (!idx.some(e => e.pid === pid)) idx.push({ pid, ids: new Set(), rows });
+function sameSheet(a, b) {
+  let n = 0;
+  for (let i = 0; i < 162; i++) if (a[i] === b[i]) n++;
+  return n >= AUTO_SAME_CELLS;
+}
+
+// How crisply the middle of the picture is drawn, from full-size pixels: the
+// steepest edges as a share of the contrast there. Print in focus goes from
+// ink to paper in a pixel or two; out of focus or shaken it takes many.
+let _sharpCanvas = null;
+function sheetSharpness(src, x, y) {
+  const S = 360, w = src.width, h = src.height;
+  const c = _sharpCanvas || (_sharpCanvas = document.createElement('canvas'));
+  c.width = c.height = S;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const sx = Math.max(0, Math.min(w - S, x * w - S / 2)), sy = Math.max(0, Math.min(h - S, y * h - S / 2));
+  ctx.drawImage(src, sx, sy, S, S, 0, 0, S, S);
+  const d = ctx.getImageData(0, 0, S, S).data;
+  const tones = new Uint32Array(256), steps = new Uint32Array(256);
+  let n = 0;
+  for (let j = 0; j < S; j += 2) for (let i = 1; i < S - 1; i++) {
+    const p = (j * S + i) * 4 + 1;            // green is close enough to brightness
+    tones[d[p]]++; steps[Math.abs(d[p + 4] - d[p - 4])]++; n++;
+  }
+  const at = (hist, q) => { let t = q * n, k = 0; while (k < 255 && (t -= hist[k]) > 0) k++; return k; };
+  const contrast = at(tones, 0.95) - at(tones, 0.02);
+  return contrast < 12 ? 0 : at(steps, 0.985) / contrast;
+}
+
+// One look at the camera: `src` is the video, or a photo on a canvas.
+let _autoSmall = null;
+function lookForSheet(src) {
+  const vw = src.videoWidth || src.width, vh = src.videoHeight || src.height;
+  const k = Math.min(1, AUTO_FRAME / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+  const c = _autoSmall || (_autoSmall = document.createElement('canvas'));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(src, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const blobs = sheetInkBlobs(px, w, h);
+  const paper = blobsOnPaper(blobs, px, w, h);
+  // A pattern of 18 rows of 5 doesn't come about by chance, so it is safe to
+  // try more than one way of leaving out what isn't the sheet.
+  const sheet = sheetPattern(paper, w, h) || sheetPattern(biggestCluster(paper), w, h) ||
+                sheetPattern(biggestCluster(blobs), w, h);
+  return { digits: blobs.length, sheet, several: !!sheet && digitsBeside(paper, sheet, w, h) >= AUTO_BESIDE };
+}
+
+// Digits as large as the sheet's own, but well outside it: another ark.
+function digitsBeside(blobs, sheet, w, h) {
+  const tall = sheet.height * h, out = [], own = [];
+  blobs.forEach(b => (Math.abs(b.y - sheet.y * h) < tall * 0.6 && Math.abs(b.x - sheet.x * w) < tall * 0.45 ? own : out).push(b));
+  if (!own.length) return 0;
+  const size = own.map(b => b.h).sort((p, q) => p - q)[own.length >> 1];
+  return out.filter(b => b.h > size * 0.75 && b.h < size * 1.34).length;
+}
+
+// The blobs printed on something as light as paper. A patterned table or a
+// keyboard behind the sheet is full of digit-sized marks, but on a darker or
+// more colourful ground.
+function blobsOnPaper(blobs, px, w, h) {
+  const tone = blobs.map(b => {
+    const dx = b.w / 2 + b.h * 0.2, dy = b.h / 2 + b.h * 0.2, t = [];
+    [[-dx, -dy], [0, -dy], [dx, -dy], [-dx, 0], [dx, 0], [-dx, dy], [0, dy], [dx, dy]].forEach(([ox, oy]) => {
+      const x = Math.round(b.x + ox), y = Math.round(b.y + oy);
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const p = (y * w + x) * 4;
+      t.push(px[p] * 0.3 + px[p + 1] * 0.7);
+    });
+    t.sort((p, q) => p - q);
+    return t.length ? t[t.length >> 1] : 0;
   });
-  return idx;
+  const lit = tone.slice().sort((p, q) => p - q)[Math.floor(tone.length * 0.85)] || 0;
+  return blobs.filter((b, i) => tone[i] >= lit * 0.6);
+}
+
+// The largest group of blobs of like size lying close together.
+function biggestCluster(blobs) {
+  const left = new Set(blobs);
+  let best = [];
+  while (left.size > best.length) {
+    const first = left.values().next().value;
+    left.delete(first);
+    const group = [first];
+    for (let i = 0; i < group.length; i++) {
+      const a = group[i];
+      left.forEach(b => {
+        if (Math.abs(a.x - b.x) < a.h * 4.5 && Math.abs(a.y - b.y) < a.h * 2.6 &&
+            b.h > a.h * 0.75 && b.h < a.h * 1.34) { left.delete(b); group.push(b); }
+      });
+    }
+    if (group.length > best.length) best = group;
+  }
+  return best;
+}
+
+// Keep the pattern of the sheet just photographed, by AUTO or by hand, so it
+// isn't taken again for the next game.
+function rememberShotSheet(blockIdx, game, canvas) {
+  let sheet = null;
+  try { sheet = lookForSheet(canvas).sheet; } catch (e) {}
+  if (sheet) _autoShots[blockIdx + ':' + game] = sheet.cells;
+  else delete _autoShots[blockIdx + ':' + game];
+  _autoAwaitChange = !sheet;
+}
+
+// The pattern of a scanned paper: a number's column is its tens.
+function stripsPattern(strips) {
+  const cells = new Uint8Array(162);
+  strips.slice(0, 6).forEach((strip, i) => (strip.rows || []).slice(0, 3).forEach((row, r) =>
+    (row || []).forEach(n => {
+      n = Number(n);
+      if (n >= 1 && n <= 90) cells[(i * 3 + r) * 9 + Math.min(Math.floor(n / 10), 8)] = 1;
+    })));
+  return cells;
+}
+
+// Has this sheet been seen? All scanned papers in every block, plus the
+// photos taken this run that haven't come back from scanning yet.
+function findKnownSheet(cells) {
+  for (let bi = 0; bi < blocks.length; bi++) for (const g of getGameIds()) {
+    const st = blocks[bi].gameState[g] && blocks[bi].gameState[g].strips;
+    if (st && sameSheet(cells, stripsPattern(st))) return { bi, g };
+  }
+  for (const [pid, shot] of Object.entries(_autoShots)) {
+    if (!sameSheet(cells, shot)) continue;
+    const [bi, g] = pid.split(':');
+    return { bi: Number(bi), g };
+  }
+  return null;
 }
 
 async function startAutoShutter() {
   if (!_autoOn) return;
   const run = ++_autoRun;
   const video = document.getElementById('camera-video');
-  setAutoStatus('Gjør klar automatisk bilde…');
-  const ocr = loadClaimOcr();
-  try { await withTimeout(ocr, CLAIM_LOAD_TIMEOUT); }
-  catch (e) {
-    resetClaimOcr(ocr);
-    if (run === _autoRun) setAutoStatus('Automatisk bilde utilgjengelig — bruk utløseren', true);
-    return;
-  }
-  let prevRows = null;
+  const still = document.createElement('canvas');
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  let prev = null;        // the last look that showed a sheet worth taking
+  let calmFrom = 0;       // when it was first seen lying where it lies now
+  let best = 0, bestAt = 0;   // sharpest it has been while held still
   // When nothing has come of it for a while, the photo is probably not the
   // one ark held still that AUTO waits for — several arks laid out on a
   // table, most likely. The shutter takes those.
   let since = Date.now();
-  const stuck = () => Date.now() - since > 7000;
+  const stuck = () => Date.now() - since > 5000;
+  const reset = () => { prev = null; best = 0; };
   while (run === _autoRun) {
     // Back from the background with the camera stopped: start it again.
     if (streamEnded(_camStream)) {
-      try { await startCamStream(); } catch (e) { await new Promise(r => setTimeout(r, 1000)); continue; }
+      try { await startCamStream(); } catch (e) { await pause(1000); continue; }
       if (run !== _autoRun) return;
     }
     if (pendingPhotos[activeGame] && !nextUnshotGame()) {
-      prevRows = null;
+      reset();
       since = Date.now();
       setAutoStatus(manualMode ? 'Alle spill er tatt' : 'Alle spill er tatt — neste blokk, eller avslutt?');
-      await new Promise(r => setTimeout(r, 250));
+      await pause(250);
       continue;
     }
-    // Full-size still first: if this frame turns out to be the one, it is
-    // what gets photographed — not whatever the camera shows by then.
     const vw = video.videoWidth, vh = video.videoHeight;
-    if (!vw || !vh) { await new Promise(r => setTimeout(r, 200)); continue; }
-    const still = document.createElement('canvas');
-    still.width = vw; still.height = vh;
-    still.getContext('2d').drawImage(video, 0, 0, vw, vh);
-    const frame = grabSheetFrame(still, null);
-    if (keepClaimDigits(frame) < CLAIM_MIN_DIGITS) {
-      prevRows = null;
-      setAutoStatus(stuck()
-        ? 'Flere ark i bildet? Trykk utløseren'
-        : `Hold ${getGameName(activeGame)}-arket foran kameraet`);
-      await new Promise(r => setTimeout(r, 80));
+    if (!vw || !vh) { await pause(100); continue; }
+    // A breather between looks keeps the preview and the buttons smooth.
+    await pause(25);
+    if (run !== _autoRun) return;
+    // With a sheet in view already, look at a full-size copy: if this turns
+    // out to be the one, this very frame is what gets photographed — not
+    // whatever the camera shows by then.
+    const copy = !!prev;
+    if (copy) {
+      if (still.width !== vw || still.height !== vh) { still.width = vw; still.height = vh; }
+      still.getContext('2d').drawImage(video, 0, 0, vw, vh);
+    }
+    const now = performance.now();
+    const { digits, sheet, several } = lookForSheet(copy ? still : video);
+
+    if (digits < CLAIM_MIN_DIGITS) _autoAwaitChange = false;   // that sheet is gone
+    if (!sheet) {
+      reset();
+      setAutoStatus(stuck() ? 'Flere ark i bildet? Trykk utløseren'
+        : digits < CLAIM_MIN_DIGITS ? `Hold ${getGameName(activeGame)}-arket foran kameraet`
+        : 'Få med hele arket, skarpt');
       continue;
     }
-    const words = await readSheetWords(frame);
-    if (run !== _autoRun) return;
-    if (!words) { prevRows = null; setAutoStatus('Starter leseren på nytt…'); continue; }
-    const tokens = claimTokens(words);
-    const rows = sheetRowsFromTokens(tokens);
-    if (rows.length >= 4) { _autoLastRows = rows; _autoLastAt = Date.now(); }
-
-    // Already seen? Then it's not this game's sheet, whatever it looks like.
-    const known = claimScoreFrame(autoKnownSheets(), tokens)[0];
-    if (known && known.rowHits >= 3) {
-      prevRows = null;
-      const [bi, g] = known.pid.split(':');
-      if (Number(bi) === activeBlockIdx && g === activeGame) {
+    // AUTO takes one ark at a time; several laid out together are for the
+    // shutter, and photographing just the one it recognised would lose the rest.
+    if (several) { reset(); setAutoStatus('Flere ark i bildet — trykk utløseren'); continue; }
+    const known = findKnownSheet(sheet.cells);
+    if (known) {
+      reset();
+      since = Date.now();
+      if (known.bi === activeBlockIdx && known.g === activeGame) {
         // Retaking this very game (its thumbnail was tapped): that's the
         // shutter's job — AUTO only ever takes sheets it hasn't seen.
-        setAutoStatus(`${getGameName(g)} er tatt — trykk utløseren for å ta det på nytt`);
+        setAutoStatus(`${getGameName(known.g)} er tatt — trykk utløseren for å ta det på nytt`);
       } else {
-        const where = Number(bi) === activeBlockIdx ? '' : ' fra en annen blokk';
-        setAutoStatus(`Dette er ${getGameName(g)}${where} — bytt til ${getGameName(activeGame)}`, true);
+        const where = known.bi === activeBlockIdx ? '' : ' fra en annen blokk';
+        setAutoStatus(`Dette er ${getGameName(known.g)}${where} — bytt til ${getGameName(activeGame)}`, true);
       }
       continue;
     }
-    if (rows.length < AUTO_READY_ROWS) {
-      prevRows = null;
-      setAutoStatus(stuck()
-        ? 'Flere ark i bildet? Trykk utløseren'
-        : 'Hold hele arket i bildet, stille og skarpt');
-      continue;
-    }
-    if (!prevRows || !sameSheetRows(prevRows, rows)) {
-      prevRows = rows;
-      setAutoStatus('Hold stille…');
-      continue;
-    }
-    // Two sharp frames of the same new sheet: take it.
-    prevRows = null;
-    const shutter = document.getElementById('cam-shutter');
-    if (shutter && !shutter.disabled && !pendingPhotos[activeGame]) {
-      setAutoStatus('');
-      _autoLastRows = rows; _autoLastAt = Date.now();   // what rememberShotSheet keeps
-      captureCamera(still);
-      since = Date.now();
-      await new Promise(r => setTimeout(r, 700));
-    } else if (pendingPhotos[activeGame]) {
+    if (_autoAwaitChange) { reset(); setAutoStatus(`Bytt til ${getGameName(activeGame)}`); continue; }
+    if (pendingPhotos[activeGame]) {
       // This game already has a photo waiting (AUTO switched on after the
       // shots were taken by hand).
+      reset();
       setAutoStatus(`${getGameName(activeGame)} har bilde — velg et annet spill`);
-      await new Promise(r => setTimeout(r, 1000));
+      continue;
     }
+    if (sheet.height < AUTO_MIN_HEIGHT) { reset(); setAutoStatus('Kom litt nærmere'); continue; }
+    if (!sheet.inView) { reset(); setAutoStatus('Få med hele arket'); continue; }
+
+    const moved = prev && Math.hypot((sheet.x - prev.x) * vw, (sheet.y - prev.y) * vh) / Math.max(vw, vh);
+    const still100 = prev && moved / Math.max(30, now - prev.at) * 100 < AUTO_STILL;
+    const steady = still100 && sameSheet(sheet.cells, prev.cells);
+    prev = { x: sheet.x, y: sheet.y, cells: sheet.cells, at: now };
+    if (!steady) { calmFrom = now; best = 0; setAutoStatus('Hold stille…'); continue; }
+    const calm = now - calmFrom;
+    // Sharp enough: take it. Otherwise the camera is still focusing, or this
+    // is as good as it gets — once it stops improving, take that.
+    const sharp = sheetSharpness(still, sheet.x, sheet.y);
+    if (sharp > best * 1.08) { best = sharp; bestAt = now; }
+    const settled = sharp >= AUTO_SHARP_MIN && now - bestAt > 450 && sharp > best * 0.9;
+    if (calm < AUTO_CALM || !(sharp >= AUTO_SHARP || settled)) {
+      if (calm > 400) setAutoStatus(sharp < AUTO_SHARP_MIN ? 'Uskarpt — hold litt lenger unna' : 'Stiller skarpt…');
+      continue;
+    }
+    const shutter = document.getElementById('cam-shutter');
+    if (!shutter || shutter.disabled) continue;
+    reset();
+    setAutoStatus('');
+    since = Date.now();
+    captureCamera(still);
+    await _camEncoding;
   }
 }
 
@@ -12636,16 +12929,16 @@ function captureCamera(still) {
   canvas.width = w;
   canvas.height = h;
   canvas.getContext("2d").drawImage(src, 0, 0, w, h);
+  flashCamera();   // now, not when the photo is saved — that takes a moment
   _camEncoding = new Promise(saved => canvas.toBlob((blob) => {
-    saved();
+    setTimeout(saved);   // once everything below has been done
     if (!blob) { shutter.disabled = false; return; }
     const file = new File([blob], `scan-${Date.now()}.jpg`, { type: "image/jpeg" });
     const savedName = getGameName(activeGame);
     pendingPhotos[activeGame] = file;
     // Remember what this sheet looked like, so the auto-shutter never takes
-    // it again for another game (see autoKnownSheets).
-    rememberShotSheet(activeBlockIdx, activeGame);
-    flashCamera();
+    // it again for another game (see findKnownSheet).
+    rememberShotSheet(activeBlockIdx, activeGame, canvas);
 
     // Auto-advance: if another game on this block still needs a photo, switch
     // to it and stay in the camera so the whole block is captured in one run,
@@ -12841,7 +13134,7 @@ function rotateSheetBox(b, deg) {
 // Which turn stands the sheets up. The reader is asked twice over — once for
 // the turn that makes the cell numbers read upright, once for the edge the
 // control numbers run along — because the one cue that catches the eye in
-// these photos is the worst one: the 4-digit control numbers are printed
+// these photos is the worst one: the control numbers are printed
 // sideways in the margin, so they read upright exactly when the sheet is on
 // its side. A bingo ark is a tall page, so the answer that stands the sheets
 // on end is the one taken, whichever of the two said it.
@@ -12985,10 +13278,10 @@ function parseStripsReply(raw, where) {
 // single ark anything: counting is free when the answer is "one".
 // `allowSplit` is false for the cut-out arks themselves — whatever they come
 // back as, they are never cut up again.
-const SHEET_SHAPE = `A Norwegian 90-ball bingo sheet (bingoark) is a tall portrait page with 6 strips stacked one above another, each identified by a 4-digit control number printed sideways in its left margin (e.g. "4201"). Each strip is a 3-row × 9-column grid holding exactly 15 numbers (5 per row); the other 12 cells are blank.`;
+const SHEET_SHAPE = `A Norwegian 90-ball bingo sheet (bingoark) is a tall portrait page with 6 strips stacked one above another, each identified by a control number printed sideways in its left margin. How many digits it has varies from block to block (e.g. "4201" or "31177"). Each strip is a 3-row × 9-column grid holding exactly 15 numbers (5 per row); the other 12 cells are blank.`;
 
 const SHEET_READ_ONE = `Return a JSON array of exactly 6 strip objects in top-to-bottom order. Each object must have:
-- "id": the 4-digit strip identifier as a string
+- "id": the strip's control number as a string, with every digit that is printed
 - "rows": array of exactly 3 subarrays (row 0 = top row, row 2 = bottom row). Each subarray contains the 5 numbers that appear in that row, in any order.
 
 Example:
@@ -13017,8 +13310,8 @@ ${SHEET_READ_ONE}
 
 SEVERAL SHEETS lying next to each other — do NOT read them. Say where they are instead, as a JSON object:
 {"rotate":270,"idEdge":"top","sheets":[{"x":0.01,"y":0.04,"w":0.19,"h":0.92,"spill":1}]}
-- "rotate": the turn CLOCKWISE, in degrees (0, 90, 180 or 270), that makes the numbers inside the grid cells read upright. Turned that way every sheet stands taller than it is wide, its 6 strips stacked one above another. Do NOT judge this by the 4-digit control numbers: they are printed sideways in the margin, so they read upright exactly when the sheet itself does not.
-- "idEdge": which edge of the photo the 4-digit control numbers run along, in the photo as given to you: "left", "right", "top" or "bottom". (On an upright sheet they run down its left-hand side.)
+- "rotate": the turn CLOCKWISE, in degrees (0, 90, 180 or 270), that makes the numbers inside the grid cells read upright. Turned that way every sheet stands taller than it is wide, its 6 strips stacked one above another. Do NOT judge this by the control numbers: they are printed sideways in the margin, so they read upright exactly when the sheet itself does not.
+- "idEdge": which edge of the photo the control numbers run along, in the photo as given to you: "left", "right", "top" or "bottom". (On an upright sheet they run down its left-hand side.)
 - "sheets": one entry per sheet, in any order. "x","y","w","h" are its bounding box in the photo EXACTLY AS GIVEN TO YOU — do not rotate the coordinates — as fractions of the photo's width and height, "x","y" being the top-left corner. The box must hold the whole sheet (all 6 strips and the control numbers along its edge) and as little of the neighbouring sheets as possible. "spill" is which game the sheet is, 1 to 4, printed as "Spill N" along one edge of it; the sheets are colour-coded as well (Spill 1 blue, Spill 2 yellow, Spill 3 pink, Spill 4 white or grey). Use null for "spill" if you cannot tell.
 Ignore anything that is not a bingo sheet, and ignore a sheet of which only a narrow sliver is in the photo.
 
