@@ -1141,11 +1141,18 @@ body.start-parked #rekke-buttons { display: none !important; }
    Only the BLANK cells get the tint (no [data-num]). Called/latest keep
    their red bingo styling, and the still-missing numbers get a dark
    inset border so they stand out as "the numbers you still need". */
+/* --tint is how far the yellow has come in, 0 to 1. It rests at 1; the
+   animations drop it to 0 when a row gets close and bring it up with them, so
+   the colour arrives with the animation instead of ahead of it. --was is 1 on
+   a row that was already pale yellow (two away -> one away), so it deepens
+   from there rather than blinking off first. */
+@property --tint { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --was  { syntax: '<number>'; inherits: false; initial-value: 0; }
 .cell.row-warm:not([data-num]) {
-  background: rgba(232,160,32,0.24);
+  background: rgba(232,160,32,calc(0.24 * var(--tint, 1)));
 }
 .cell.row-hot:not([data-num]) {
-  background: rgba(232,160,32,0.44);
+  background: rgba(232,160,32,calc(0.24 * var(--was, 0) + (0.44 - 0.24 * var(--was, 0)) * var(--tint, 1)));
   animation: rowPulse 1.6s ease-in-out infinite;
 }
 /* Missing-number frame — a thick beige border, matching the row tint
@@ -1157,23 +1164,24 @@ body.start-parked #rekke-buttons { display: none !important; }
    instead of showing the strip's white background through a transparent
    border (which is what produced the thin white line). */
 .cell.row-warm[data-num]:not(.called):not(.latest) {
-  border-right-color: #f3d9a5;
-  border-bottom-color: #f3d9a5;
-  box-shadow: inset 0 0 0 4px #f3d9a5;
+  border-right-color: rgba(243,217,165,var(--tint, 1));
+  border-bottom-color: rgba(243,217,165,var(--tint, 1));
+  box-shadow: inset 0 0 0 4px rgba(243,217,165,var(--tint, 1));
 }
 .cell.row-hot[data-num]:not(.called):not(.latest) {
-  border-right-color: #ecc080;
-  border-bottom-color: #ecc080;
-  box-shadow: inset 0 0 0 4px #ecc080;
+  --frame: calc(0.6 * var(--was, 0) + (1 - 0.6 * var(--was, 0)) * var(--tint, 1));
+  border-right-color: rgba(236,192,128,var(--frame));
+  border-bottom-color: rgba(236,192,128,var(--frame));
+  box-shadow: inset 0 0 0 4px rgba(236,192,128,var(--frame));
   animation: rowHotMissPulse 1.6s ease-in-out infinite;
 }
 /* Matches the rowPulse timing on the blank cells so the missing-number
    frame breathes in sync with the surrounding glow. Keeps the 4px frame
    constant and brightens at the peak. */
 @keyframes rowHotMissPulse {
-  0%, 100% { box-shadow: inset 0 0 0 4px #ecc080; }
-  50%      { box-shadow: inset 0 0 0 4px #ffcf6e,
-                         inset 0 0 14px 2px rgba(232,160,32,0.55); }
+  0%, 100% { box-shadow: inset 0 0 0 4px rgba(236,192,128,var(--frame, 1)); }
+  50%      { box-shadow: inset 0 0 0 4px rgba(255,207,110,var(--frame, 1)),
+                         inset 0 0 14px 2px rgba(232,160,32,calc(0.55 * var(--tint, 1))); }
 }
 /* Winning row: paint EVERY cell green, including the called/latest ones,
    so the entire winning row reads as one solid bingo line. */
@@ -1191,7 +1199,7 @@ body.start-parked #rekke-buttons { display: none !important; }
 
 @keyframes rowPulse {
   0%,100% { box-shadow: inset 0 0 0 0 rgba(232,160,32,0); }
-  50%     { box-shadow: inset 0 0 14px 2px rgba(232,160,32,0.55); }
+  50%     { box-shadow: inset 0 0 14px 2px rgba(232,160,32,calc(0.55 * var(--tint, 1))); }
 }
 @keyframes rowWinPulse {
   0%,100% { box-shadow: inset 0 0 6px 1px rgba(26,122,64,0.5); }
@@ -1992,14 +2000,26 @@ body.fx-arrival #phone-code-display { display: none !important; }
   flex-shrink: 0;
 }
 .arr-pick-row .bv-overlay-btn { padding: 5px 12px; font-size: 0.72rem; }
+/* …and which design each moment plays. */
+.fx-pick-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.fx-pick-row label { flex: 1 1 32%; min-width: 0; font-size: 0.78rem; line-height: 1.25; color: var(--paper); }
+.fx-pick-row select {
+  flex: 1 1 52%; min-width: 0; height: 36px; padding: 0 4px;
+  background: #0e1626; color: var(--paper); border: 1px solid var(--nav-line-2); border-radius: 6px;
+  font-family: var(--mono); font-size: 0.72rem; letter-spacing: -0.02em;
+}
+.fx-pick-row select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.fx-pick-row .bv-overlay-btn { flex: none; min-height: 36px; padding: 5px 12px; font-size: 0.72rem; }
+.fx-pick-reset { align-self: flex-start; margin-top: 8px; }
 .arr-pick-none { font-size: 0.7rem; color: var(--gold); padding-top: 4px; }
 
 /* ── 11 ── Tension. A row one number away already pulses; this puts a
    beacon on the specific squares you still need, so "you are close" and
    "these are the numbers" are two different signals rather than one.
    Rides on ::before because the cell itself is busy with rowHotMissPulse,
-   and shares its 1.6s period so the two breathe together. */
-body.fx-on .cell.row-hot[data-num]:not(.called):not(.latest):not(.fx-hot-sweep):not(.fx-row-done)::before {
+   and shares its 1.6s period so the two breathe together.
+   .fx-own-sign: the picked "1 igjen" design leaves its own sign there. */
+body.fx-on:not(.fx-own-sign) .cell.row-hot[data-num]:not(.called):not(.latest):not(.fx-hot-sweep):not(.fx-row-done)::before {
   background: radial-gradient(circle, rgba(255,214,120,0.75) 0%, rgba(255,170,40,0) 68%);
   animation: fxBeacon 1.6s ease-in-out infinite;
 }
@@ -2166,6 +2186,42 @@ body.fx-on .manual-switch .manual-switch-thumb {
 }
 .fx-part { border-radius: 1px; }
 .fx-part.fx-round { border-radius: 50%; }
+
+/* The animation designs (bv-animations.js): canvas, DOM actors, canvas.
+   Under the settings (1000) and the toast, over everything on the page while
+   something big plays. Once only the small one-away sign is left it drops
+   below the administrator's number pad (900). */
+#bvx { position: fixed; inset: 0; z-index: 950; pointer-events: none; overflow: hidden; contain: strict; }
+#bvx.calm { z-index: 890; }
+#bvx > canvas, .bvx-dom, .bvx-run { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bvx-run > * { position: absolute; }
+.bvx-run .a-row { display: grid; grid-template-columns: repeat(9, 1fr); background: #fff; }
+.bvx-run .a-row .cell, .bvx-run .a-face .cell { width: 100%; height: 100%; animation: none !important; transition: none; }
+.bvx-run .a-row .cell::before, .bvx-ghost .cell::before { display: none; }
+.bvx-run .a-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+.bvx-run .a-face > .cell { aspect-ratio: auto; }
+.bvx-run .a-3d { transform-style: preserve-3d; -webkit-transform-style: preserve-3d; position: absolute; inset: 0; }
+.bvx-run .a-hole { background: linear-gradient(180deg, #8e8a80, #cfcabd); box-shadow: inset 0 3px 7px rgba(0,0,0,0.55); }
+.bvx-run .a-shadow { background: radial-gradient(closest-side, rgba(10,16,32,0.55), rgba(10,16,32,0)); border-radius: 50%; }
+.bvx-run .a-goldface {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  font-family: var(--display); font-size: 1.75rem; letter-spacing: 0.16em; color: #3b2200;
+  background: linear-gradient(180deg, #fff3b8 0%, #f7cf5a 30%, #d6952a 62%, #f3c553 100%);
+}
+.bvx-ghost {
+  display: flex; flex-direction: column; gap: 4px; padding: 5px;
+  background: #fff; color: #111; border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,0.35);
+}
+/* While Innstillinger shows a design on the sheet: one big "back" button. */
+#fx-preview-back {
+  position: fixed; inset: 0; z-index: 960; border: 0; background: transparent; cursor: pointer;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+#fx-preview-back span {
+  font-family: var(--mono); font-size: 0.8rem; font-weight: 600; color: var(--paper);
+  background: rgba(12,20,39,0.92); border: 1px solid var(--nav-line-2); border-radius: 999px; padding: 11px 20px;
+}
 
 /* Confetti layer — sits above the paper but below the toast (1500)
    and the settings overlays (2000) so it never blocks a message. */
@@ -2790,6 +2846,7 @@ body.fx-on .manual-switch .manual-switch-thumb {
   color: var(--red);
   pointer-events: none;
   text-shadow: 0 0 4px rgba(0,0,0,0.4);
+  opacity: var(--x, 1);
 }
 
 /* ── BV settings overlay + icon button ─────────── */
@@ -3800,6 +3857,17 @@ header { padding: 7px 13px; gap: 5px 7px; }
           <button type="button" data-fx="maks">Maks</button>
         </div>
       </div>
+      <details class="bv-row bv-row-stacked arr-details" id="bv-row-designs">
+        <summary>
+          <div class="bv-row-label">
+            <span>Velg animasjoner</span>
+            <span class="bv-row-desc" id="bv-design-count"></span>
+          </div>
+          <span class="arr-details-chev" aria-hidden="true"></span>
+        </summary>
+        <span class="bv-row-desc">«Original» er slik BingoView var før. «Vis» spiller animasjonen på arket du har oppe nå.</span>
+        <div class="arr-pick" id="bv-design-list"></div>
+      </details>
       <details class="bv-row bv-row-stacked arr-details" id="bv-row-arrivals">
         <summary>
           <div class="bv-row-label">
@@ -4285,6 +4353,9 @@ header { padding: 7px 13px; gap: 5px 7px; }
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<!-- The animation designs. Bump ?v= when it changes, or a phone with the old
+     copy cached runs new code against old drawings. -->
+<script src="bv-animations.js?v=1"></script>
 <script>
 'use strict';
 
@@ -4376,6 +4447,10 @@ const feedback = (() => {
                      // The host only sets how long the countdown runs; this
                      // decides whether it's drawn on this phone at all.
                      callRing: true,
+                     // moment -> design id. Only what the user has changed is
+                     // in here; everything else follows the default, so a new
+                     // default reaches people who never opened the list.
+                     fxPicks: {},
                      arrivalStyles: ARRIVAL_STYLES.map(s => s.id) };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(FEEDBACK_KEY) || '{}'); } catch (e) {}
@@ -4384,6 +4459,8 @@ const feedback = (() => {
   f.arrivalStyles = Array.isArray(saved && saved.arrivalStyles)
     ? saved.arrivalStyles.filter(id => ARRIVAL_STYLES.some(s => s.id === id))
     : defaults.arrivalStyles.slice();
+  f.fxPicks = (saved && saved.fxPicks && typeof saved.fxPicks === 'object' && !Array.isArray(saved.fxPicks))
+    ? { ...saved.fxPicks } : {};
   // Migration from the old boolean. Anyone who had animations on gets 'full'
   // rather than 'rolig': they opted into flourishes, and 'full' is the level
   // this was designed around — 'rolig' exists for people who find that much.
@@ -4913,7 +4990,197 @@ function applyFxSetting() {
   const on = fxEnabled();
   document.body.classList.toggle('fx-on', on);
   document.body.dataset.fx = on ? feedback.fxLevel : 'av';
+  document.body.classList.toggle('fx-own-sign', !!fxDesign('hot'));
+  if (!window.BVFX) return;
+  if (!on) BVFX.stopAll();
+  else BVFX.prewarm(Object.fromEntries(BVFX.MOMENTS.map(m => [m.id, fxPicked(m.id)])));
 }
+
+// ── Which design plays ─────────────────────────────────────────
+// Every moment has a handful of designs to pick from in Innstillinger, drawn
+// by bv-animations.js. "Original" is the set that lives in this file, and also
+// what everything falls back to if that one didn't load.
+function fxPicked(moment) {
+  const m = window.BVFX && BVFX.MOMENTS.find(x => x.id === moment);
+  if (!m) return 'original';
+  const id = feedback.fxPicks[moment];
+  return m.designs.some(d => d.id === id) ? id : m.designs[0].id;
+}
+// The picked design's id, or null when the original should play.
+function fxDesign(moment) {
+  if (!window.BVFX || !fxEnabled()) return null;
+  const id = fxPicked(moment);
+  return id === 'original' ? null : id;
+}
+// How hard a design may shake the sheet, by level. They were drawn at Maks.
+function fxDesignAmp() {
+  return { rolig: 0.4, full: 0.75 }[fxLevel()] || 1;
+}
+
+// ── Holding a number back until it lands ───────────────────────
+// The designs carry a number down onto its square, so the square can't be red
+// before it gets there. gs.called is updated the moment the call arrives, as
+// always; what waits is only what the SHEET shows. A held number is one the
+// renderer pretends hasn't happened yet, and landing is a normal re-render
+// without the pretence, which is also what sets off the row effects at the
+// right moment.
+//
+//   gs._fxHold: number -> 'add' | 'wrong' | 'unwrong' | { at } (being unmarked,
+//   with the place in the list it came from)
+function fxShown(gs) {
+  let called = gs.called || [], wrong = gs.wrong || [];
+  const h = gs._fxHold;
+  if (h && h.size) {
+    called = called.filter(n => h.get(String(n)) !== 'add');
+    wrong  = wrong.filter(n => h.get(String(n)) !== 'wrong');
+    h.forEach((how, num) => {
+      if (how === 'unwrong') wrong.push(Number(num));
+      else if (typeof how === 'object' && !called.includes(Number(num))) called.splice(how.at, 0, Number(num));
+    });
+  }
+  return { called, wrong };
+}
+let _fxLanding = null;    // the number whose landing is being rendered right now
+function fxHoldAndPlay(moment, gameKey, number, how, onLand) {
+  const design = fxDesign(moment);
+  const gs = gameState[gameKey];
+  const num = String(number);
+  const cell = gs && gs.cellMap && gs.cellMap[num];
+  if (!design || !cell || document.hidden || !fxRectOf(cell)) return false;
+  const hold = gs._fxHold || (gs._fxHold = new Map());
+  hold.set(num, how);
+  let landed = false;
+  const land = () => {
+    if (landed) return;
+    landed = true;
+    clearTimeout(late);
+    hold.delete(num);
+    // Another block or game may have taken the screen meanwhile. Its next
+    // render reads the list without the hold, so there is nothing to do here.
+    if (gameState[gameKey] !== gs) return;
+    const wasAction = _fxUserAction;
+    _fxLanding = num;
+    _fxUserAction = (moment !== 'call');
+    try { renderCells(gameKey); }
+    finally { _fxLanding = null; _fxUserAction = wasAction; }
+    if (onLand) onLand();
+    if (moment === 'call') checkProximityTransition(gameKey);
+  };
+  // The frames stop in some states that never announce themselves (iOS low
+  // power, a covered window). A called number must show up regardless.
+  const waiting = BVFX.swapping();
+  const late = setTimeout(land, waiting ? 3400 : 1800);
+  const go = () => {
+    if (!BVFX.start(moment, design, { cell, num, strip: cell.closest('.strip') },
+                    { onLand: land, amp: fxDesignAmp() })) land();
+  };
+  // The sheet itself is still on its way in: the number comes after it.
+  if (waiting) BVFX.whenFree(0, go, land); else go();
+  return true;
+}
+// A host call reaching the sheet on screen. Same conditions the original
+// impact has further down in renderCells, asked before anything is painted.
+function fxMaybeHoldCall(gameKey, gs) {
+  if (_fxLanding || _fxUserAction || manualPlayMode || _fxSilentSync || _fxCatchUp) return false;
+  if (gameKey !== activeGame || document.hidden || _fxArrivalTouring) return false;
+  const list = gs.called || [];
+  const num = list.length ? String(list[list.length - 1]) : null;
+  if (!num || gs._prevLatestNum === undefined || num === gs._prevLatestNum) return false;
+  if (gs._fxHold && gs._fxHold.has(num)) return false;
+  const cell = gs.cellMap[num];
+  // Already marked: an undo has made an older number the newest again.
+  if (!cell || cell.classList.contains('called') || cell.classList.contains('latest')) return false;
+  if (!fxDesign('call')) return false;
+  fxEndPreview(true);
+  return fxHoldAndPlay('call', gameKey, num, 'add');
+}
+
+// ── Rows getting close, filling and winning ────────────────────
+// `rows` is what updateProximityHighlights saw happen on this pass: one entry
+// per row that just stepped up. One of them gets the show. A single call can
+// only move one strip, but the host changing rekke can move every strip on
+// the sheet at once, and six rows shouting "1 IGJEN" together is noise.
+function fxPlayRows(gameKey, rows, wonNow) {
+  const gs = gameState[gameKey];
+  const shown = fxShown(gs).called;
+  const last = gs.cellMap[String(shown[shown.length - 1])];
+  const best = ev => {
+    const c = rows.filter(r => r.ev === ev && (ev === 'full' || r.miss.length));
+    return c.find(r => r.row.includes(last)) || c.find(r => last && r.strip.contains(last)) || c[0] || null;
+  };
+  const start = (r, more) => BVFX.start(r.ev, r.design, {
+    cell: (last && r.row.includes(last)) ? last : (r.row.find(c => c.dataset.num) || r.row[0]),
+    num: last ? last.dataset.num : '', strip: r.strip, row: r.row, miss: r.miss, left: r.left,
+  }, { amp: fxDesignAmp(), more });
+  const near = best('hot') || best('warm');
+  const full = wonNow ? null : best('full');
+  let wait = 170;               // a beat after the number landed
+  if (full && full.design) {
+    BVFX.whenFree(wait, () => start(full, !!(near && near.design)));
+    wait += BVFX.dur('full', full.design) - 100;
+  }
+  if (near && near.design && !wonNow) {
+    const cls = near.ev === 'hot' ? 'row-hot' : 'row-warm';
+    if (near.ev === 'hot') _fxHotSoon++;
+    const done = () => { if (near.ev === 'hot') _fxHotSoon--; };
+    BVFX.whenFree(wait, () => {
+      done();
+      // Still true? Another call may have come and gone in the meantime.
+      if (near.row[0].classList.contains(cls) && near.miss.every(c => !c.classList.contains('latest') && !c.classList.contains('called'))) start(near);
+      fxSyncSigns();
+    }, done);
+  }
+  // The yellow waits for whichever of those is going to bring it in.
+  rows.forEach(r => {
+    if (r.ev === 'full') return;
+    const own = r === near && r.design && !wonNow;
+    BVFX.tintHold(r.row, r.was, own ? wait + 900 : r.design ? 120 : 0);
+  });
+}
+let _fxHotSoon = 0;       // entrances on their way; the quiet signs wait for them
+// The one-away sign belongs on every row that is one away, however it got
+// there: a reload, another tab, or a rekke change that moved several at once.
+function fxSyncSigns() {
+  const design = fxDesign('hot');
+  const gs = gameState[activeGame];
+  if (!design || !gs || !gs.paperEl || !gs.paperEl.isConnected || document.hidden || _fxPreview || _fxHotSoon) return;
+  const signed = BVFX.hotCells();
+  gs.paperEl.querySelectorAll('.strip').forEach(strip => (strip._rows || []).forEach(row => {
+    if (!row[0].classList.contains('row-hot')) return;
+    const miss = row.filter(c => c.dataset.num && !c.classList.contains('called') && !c.classList.contains('latest'));
+    // Manual play counts what the HOST has called, so a row can be one away
+    // with several squares still unmarked. Only the uncalled one is missing.
+    const host = manualPlayMode ? new Set((gs.hostCalled || []).map(String)) : null;
+    const left = host ? miss.filter(c => !host.has(c.dataset.num)) : miss;
+    if (left.length !== 1 || signed.has(left[0]) || !fxRectOf(left[0])) return;
+    BVFX.start('hot', design, { cell: left[0], num: left[0].dataset.num, strip, row, miss: left, left: 1 },
+               { calm: true, amp: fxDesignAmp() });
+  }));
+}
+function fxPlayWin(gameKey, stripEl) {
+  const gs = gameState[gameKey];
+  const last = gs.cellMap[String(gs.called[gs.called.length - 1])];
+  const rows = (stripEl._rows || []).filter(r => r[0].classList.contains('row-winner'));
+  const row = rows.find(r => r.includes(last)) || rows[0];
+  if (!row) return false;
+  const cell = row.includes(last) ? last : row.find(c => c.dataset.num);
+  const moment = (gameKey === 'grey' && jackpotNums.map(Number).includes(Number(cell.dataset.num)) && cell === last)
+    ? 'jackpot' : 'win';
+  const design = fxDesign(moment);
+  if (!design) return false;
+  fxRunWin(moment, design, { cell, num: cell.dataset.num, strip: stripEl, row });
+  return true;
+}
+function fxRunWin(moment, design, at) {
+  if (!BVFX.start(moment, design, at, { amp: fxDesignAmp() })) return;
+  const rolig = fxLevel() === 'rolig';
+  const fanfare = () => { sfxWin(); fxHaptic(rolig ? [180, 70, 180] : [40, 50, 60, 50, 90, 60, 220]); };
+  // Supernova goes silent before it goes off, and the fanfare belongs to the
+  // explosion. The first beat still says that something has happened.
+  if (design === 'supernova') { sfxHot(); fxHaptic(60); setTimeout(() => { if (BVFX.busy()) fanfare(); }, 2020); }
+  else setTimeout(fanfare, 90);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fxSyncSigns(); });
 // Someone flipping "reduce motion" in the OS mid-session should take effect
 // without a reload.
 if (_fxReducedMotion && _fxReducedMotion.addEventListener) {
@@ -5163,7 +5430,7 @@ function fxUpdateTension(gameKey) {
   const wrap = document.getElementById('paper-ring-wrap');
   if (!wrap) return;
   const gs = gameState[gameKey];
-  const tense = fxLevel() === 'maks' && !!gs && !!gs.paperEl &&
+  const tense = fxLevel() === 'maks' && !fxDesign('hot') && !!gs && !!gs.paperEl &&
                 gs.paperEl.isConnected && !!gs.paperEl.querySelector('.row-hot');
   wrap.classList.toggle('fx-tense', tense);
 }
@@ -5238,6 +5505,117 @@ function fxWrongCell(cell) {
   fxPaper('fx-recoil', 260);
   fxHaptic([28, 45, 28]);
   sfxWrong();
+}
+
+// ── "Vis" in Innstillinger ─────────────────────────────────────
+// Plays one moment on the sheet on screen, then comes back to the settings so
+// the next one can be tried. Nothing is called or marked: only classes are
+// changed, and renderCells puts back what the sheet really says.
+let _fxPreview = null;
+function fxPreview(moment) {
+  fxEndPreview(true);
+  const gs = gameState[activeGame];
+  const paper = document.getElementById('digital-paper');
+  const strips = gs && gs.paperEl && gs.paperEl.isConnected ? Array.from(gs.paperEl.querySelectorAll('.strip')) : [];
+  if (!strips.length || !fxRectOf(paper)) { toast("Skann eller åpne en blokk først, så har animasjonen noe å vise", "warn", 3500); return; }
+  if (!fxEnabled()) {
+    toast(feedback.fxLevel === 'av' ? "Animasjoner er slått av" : "Systemet ditt er satt til redusert bevegelse", "warn", 3500);
+    return;
+  }
+  // Something fully in view, and not a row that has already won.
+  const view = document.getElementById('paper-canvas-wrap').getBoundingClientRect();
+  const inView = el => { const r = el.getBoundingClientRect(); return r.top >= view.top && r.bottom <= Math.min(view.bottom, innerHeight); };
+  const strip = strips.filter(st => !st.classList.contains('has-winner') && inView(st))[1] ||
+                strips.find(st => !st.classList.contains('has-winner') && inView(st)) ||
+                strips.find(st => inView(st)) || strips[0];
+  const design = fxDesign(moment);
+  const overlay = document.getElementById('bv-settings-overlay');
+  const back = document.createElement('button');
+  back.id = 'fx-preview-back';
+  back.type = 'button';
+  back.innerHTML = '<span>Trykk for å gå tilbake</span>';
+  back.addEventListener('click', () => fxEndPreview());
+  if (window.BVFX) BVFX.stopAll();
+  _fxPreview = { back, scroll: overlay.scrollTop, timer: 0 };
+  overlay.style.display = 'none';
+  document.body.appendChild(back);
+
+  const all = strip._rows.flat();
+  all.forEach(c => c.classList.remove('row-warm', 'row-hot', 'row-winner', 'hint-red', 'hint-yellow', 'wrong', 'latest'));
+  strip.classList.remove('has-winner');
+  const row = strip._rows[1], nums = strip._numRows[1].slice();
+  const amp = fxDesignAmp();
+  const play = (at, onLand) => BVFX.start(moment, design, { strip, ...at }, { onLand, amp });
+  let dur = design ? BVFX.dur(moment, design) : 1100;
+
+  if (['call', 'mark', 'unmark', 'wrong'].includes(moment)) {
+    const cell = nums[nums.length >> 1] || row[0];
+    cell.classList.remove('called', 'latest');
+    if (moment === 'unmark') cell.classList.add('latest');
+    const land = () => {
+      if (moment === 'unmark') cell.classList.remove('latest');
+      else cell.classList.add(moment === 'wrong' ? 'wrong' : 'latest');
+    };
+    const at = { cell, num: cell.dataset.num };
+    if (moment === 'call') { sfxCall(0.4); fxHaptic(22); }
+    if (design) {
+      if (moment === 'wrong') sfxWrong();
+      play(at, () => { land(); if (moment === 'mark') sfxStamp(0.4); if (moment === 'unmark') sfxUnstamp(); });
+    } else {
+      land();
+      if (moment === 'call') { fxOneShot(cell, 'latest-fresh', 520); fxCallLand(cell, activeGame); }
+      if (moment === 'mark')   fxStampCell(cell, 0.4);
+      if (moment === 'unmark') fxUnstampCell(cell);
+      if (moment === 'wrong')  fxWrongCell(cell);
+    }
+  } else if (moment === 'swap') {
+    const wrap = document.getElementById('digital-paper');
+    if (design) BVFX.start('swap', design, {}, { amp });
+    else { const g = fxMakeFlipGhost(wrap); if (g) fxFlipSwap(wrap, g, gs.paperEl); }
+  } else {
+    const missing = { warm: 2, hot: 1 }[moment] || 0;
+    // The ones still missing sit inside the row rather than at its end, so
+    // there is something on both sides of them.
+    const miss = missing ? nums.slice(1, 1 + missing) : [];
+    nums.forEach(c => { c.classList.remove('called'); if (!miss.includes(c)) c.classList.add('called'); });
+    const cell = nums[nums.length - 1];
+    cell.classList.remove('called'); cell.classList.add('latest');
+    const at = { cell, num: cell.dataset.num, row, miss, left: missing };
+    if (moment === 'win' || moment === 'jackpot') {
+      row.forEach(c => c.classList.add('row-winner'));
+      strip.classList.add('has-winner');
+      if (strip._bannerNumEl) strip._bannerNumEl.textContent = cell.dataset.num;
+      if (moment === 'jackpot') cell.classList.add('jackpot');
+      if (design) fxRunWin(moment, design, { strip, ...at });
+      else { fxWinStrip(strip); fxWinPaper(); dur = 3600; }
+    } else {
+      if (missing) row.forEach(c => c.classList.add(moment === 'hot' ? 'row-hot' : 'row-warm'));
+      if (missing) BVFX.tintHold(row, 0, design ? 2500 : 0);
+      if (design) play(at);
+      else fxSweepRow(row, { full: 'fx-row-done', hot: 'fx-hot-sweep', warm: 'fx-warm-sweep' }[moment], 700);
+      ({ full: sfxRowDone, hot: sfxHot, warm: sfxWarm })[moment]();
+      if (!design && moment === 'hot') dur = 3000;
+    }
+  }
+  _fxPreview.timer = setTimeout(() => fxEndPreview(), dur + 450);
+}
+// `quiet`: something real has happened on the sheet, so don't put the settings
+// back up in front of it.
+function fxEndPreview(quiet) {
+  const p = _fxPreview;
+  if (!p) return;
+  _fxPreview = null;
+  clearTimeout(p.timer);
+  p.back.remove();
+  if (window.BVFX) BVFX.stopAll();
+  fxDropGhost();
+  const strips = document.querySelectorAll('#digital-paper .strip');
+  strips.forEach(st => (st._rows || []).flat().forEach(c => c.classList.remove('jackpot')));
+  renderCells(activeGame);
+  if (quiet) return;
+  const overlay = document.getElementById('bv-settings-overlay');
+  overlay.style.display = 'flex';
+  overlay.scrollTop = p.scroll;
 }
 
 // ── The call ───────────────────────────────────────────────────
@@ -6397,6 +6775,16 @@ function fxWinStrip(stripEl) {
   });
 }
 
+// The sheet won: one celebration, however many strips did it.
+function fxCelebrate(gameKey, stripEls) {
+  if (window.BVFX && fxPlayWin(gameKey, stripEls[0])) {
+    stripEls.slice(1).forEach(st => fxOneShot(st, 'fx-slam', 600));
+    return;
+  }
+  stripEls.forEach(fxWinStrip);
+  fxWinPaper();
+}
+
 // A win on a game whose paper isn't currently in the DOM is parked here and
 // replayed by renderActiveGame(). Without this, the auto-switch-to-the-
 // winning-game path would record the win while the sheet was still detached
@@ -6405,15 +6793,20 @@ function fxFlushPending() {
   if (!fxEnabled()) return;
   const gs = gameState[activeGame];
   if (!gs || !gs.paperEl) return;
-  let won = false;
+  const won = [];
   gs.paperEl.querySelectorAll('.strip').forEach(stripEl => {
     if (stripEl._fxPendingWin) {
       stripEl._fxPendingWin = false;
-      fxWinStrip(stripEl);
-      won = true;
+      won.push(stripEl);
     }
   });
-  if (won) fxWinPaper();
+  if (!won.length) return;
+  // Let the sheet finish arriving before it is celebrated.
+  if (window.BVFX && BVFX.busy()) {
+    BVFX.whenFree(0, () => { if (won[0].isConnected) fxCelebrate(activeGame, won); });
+  } else {
+    fxCelebrate(activeGame, won);
+  }
 }
 
 // ════════════════════════════════════
@@ -10053,6 +10446,58 @@ function initPhone() {
     b.addEventListener("click", () => setFxLevel(b.dataset.fx)));
   paintFxSeg();
 
+  // Which design each moment plays. A list per moment rather than ticks: this
+  // is one choice each, and "Vis" is what actually decides it.
+  const designList = document.getElementById("bv-design-list");
+  if (designList && window.BVFX) {
+    const count = document.getElementById("bv-design-count");
+    const selects = {};
+    const paintCount = () => {
+      const changed = BVFX.MOMENTS.filter(m => fxPicked(m.id) !== m.designs[0].id).length;
+      count.textContent = changed ? `${changed} av ${BVFX.MOMENTS.length} endret fra standard` : "Standard";
+      reset.style.display = changed ? "" : "none";
+    };
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "bv-overlay-btn fx-pick-reset";
+    reset.textContent = "Tilbake til standard";
+    const changedPick = () => { saveFeedback(); if (window.BVFX) BVFX.stopAll(); applyFxSetting(); fxSyncSigns(); paintCount(); };
+    BVFX.MOMENTS.forEach(m => {
+      const row = document.createElement("div");
+      row.className = "fx-pick-row";
+      const label = document.createElement("label");
+      label.textContent = m.name;
+      label.htmlFor = "bv-design-" + m.id;
+      const sel = document.createElement("select");
+      sel.id = "bv-design-" + m.id;
+      m.designs.forEach(d => sel.add(new Option(d.name, d.id)));
+      sel.value = fxPicked(m.id);
+      sel.addEventListener("change", () => {
+        if (sel.value === m.designs[0].id) delete feedback.fxPicks[m.id];
+        else feedback.fxPicks[m.id] = sel.value;
+        changedPick();
+      });
+      selects[m.id] = sel;
+      const show = document.createElement("button");
+      show.type = "button";
+      show.className = "bv-overlay-btn";
+      show.textContent = "Vis";
+      show.setAttribute("aria-label", "Vis animasjonen for " + m.name);
+      show.addEventListener("click", () => fxPreview(m.id));
+      row.append(label, sel, show);
+      designList.appendChild(row);
+    });
+    reset.addEventListener("click", () => {
+      feedback.fxPicks = {};
+      changedPick();
+      BVFX.MOMENTS.forEach(m => { selects[m.id].value = fxPicked(m.id); });
+    });
+    designList.appendChild(reset);
+    paintCount();
+  } else if (designList) {
+    document.getElementById("bv-row-designs").style.display = "none";
+  }
+
   // Which arrivals are in the draw — a tick per sequence, plus a "Vis" that
   // plays that one on the block on screen, so choosing isn't guesswork.
   const arrivalList = document.getElementById("bv-arrival-list");
@@ -11237,10 +11682,27 @@ function renderActiveGame() {
     // a set of strips flipping in underneath a sheet tumbling in from
     // off-screen — three animations on one change.
     let ghost = null;
-    if (_fxArrivalTouring) fxDropGhost();
+    // Anything still playing belongs to the sheet that is leaving.
+    if (window.BVFX) { fxEndPreview(true); BVFX.stopAll(); }
+    const swapDesign = desiredPaper && !document.hidden && !_fxArrivalTouring &&
+                       wrap.querySelector('.strip') ? fxDesign('swap') : null;
+    if (_fxArrivalTouring || swapDesign) fxDropGhost();
     else ghost = fxMakeFlipGhost(wrap);
-    wrap.innerHTML = "";
-    if (desiredPaper) {
+    if (swapDesign) {
+      // The design copies the old sheet, then asks for the new one. The rail
+      // colours have to change in the same breath or it copies the wrong ones.
+      const g = getGame(activeGame) || {};
+      const change = () => {
+        wrap.innerHTML = "";
+        wrap.appendChild(desiredPaper);
+        wrap.style.setProperty('--strip-id-bg', g.stripIdBg || '#f0ede4');
+        wrap.style.setProperty('--strip-id-fg', g.stripIdFg || '#333');
+      };
+      if (!BVFX.start('swap', swapDesign, {}, { onLand: change, amp: fxDesignAmp() }) &&
+          wrap.firstChild !== desiredPaper) change();
+    }
+    else wrap.innerHTML = "";
+    if (desiredPaper && !swapDesign) {
       wrap.appendChild(desiredPaper);
       // The sheet genuinely changed. Inside the swap branch on purpose:
       // renderActiveGame runs on plenty of things that aren't a sheet
@@ -11409,15 +11871,20 @@ function renderCells(gameKey) {
   const gs = gameState[gameKey];
   if (!gs || !gs.cellMap) return;
 
+  // A new number on the sheet in view: its design carries it down, and the
+  // sheet goes on looking the way it did until it lands.
+  fxMaybeHoldCall(gameKey, gs);
+  const shown = fxShown(gs);
+
   // Compute the desired class set for every cell, then only mutate the
   // DOM where the state differs. This stops the .latest cellPop animation
   // from re-firing every time Firebase re-pushes the same callState
   // (e.g. when the user returns to the page after locking the phone).
-  const calledList = gs.called || [];
+  const calledList = shown.called;
   const lastNum    = calledList.length ? String(calledList[calledList.length - 1]) : null;
   const calledSet  = new Set(calledList.slice(0, -1).map(String)); // all except last
   const awaySet    = new Set((gs.awayCalled || []).map(Number));
-  const wrongSet   = new Set((gs.wrong || []).map(String));
+  const wrongSet   = new Set(shown.wrong.map(String));
 
   // Manual-play hint sets. "Lett" frames the unconfirmed number straight
   // away; "Normal" leaves you to find it, then gives in after
@@ -11514,7 +11981,12 @@ function renderCells(gameKey) {
   // above and must keep its cellPop when the FX layer is off.
   const bookkeeping = (manualPlayMode || _fxSilentSync) && !_fxUserAction;
 
-  if (latestChanged && lastNum && !tapOwnsFeedback && !bookkeeping) {
+  // Landing: the design that carried the number down was the announcement.
+  // Holding: the newest number is still in the air, so whatever is newest on
+  // the sheet right now isn't news.
+  const announced = _fxLanding === lastNum || (gs._fxHold && gs._fxHold.size > 0);
+
+  if (latestChanged && lastNum && !tapOwnsFeedback && !bookkeeping && !announced) {
     const newLatestEl = gs.cellMap[lastNum];
     if (newLatestEl) {
       // Force a reflow so the animation actually restarts from 0
@@ -11528,7 +12000,7 @@ function renderCells(gameKey) {
       // only the sheet actually on screen, never during a history replay,
       // never while the phone is locked or the app is backgrounded.
       if (gameKey === activeGame && !document.hidden && !_fxCatchUp &&
-          !_fxUserAction && newLatestEl.isConnected) {
+          !_fxUserAction && newLatestEl.isConnected && !fxDesign('call')) {
         fxCallLand(newLatestEl, gameKey);
       }
     }
@@ -11945,9 +12417,27 @@ function setManualPlayMode(on) {
   saveSession();
 }
 
+// A tap answered by one of the picked designs. False when the original should
+// answer instead, or there is nothing on screen to play it on.
+function fxPlayTap(outcome, number, how) {
+  const moment = { mark: 'mark', wrong: 'wrong', clear: 'unmark' }[outcome];
+  if (!fxDesign(moment)) return false;
+  fxReleaseCell();
+  const closeness = fxCloseness(activeGame);
+  if (outcome === 'wrong') { fxHaptic([28, 45, 28]); sfxWrong(); }
+  return fxHoldAndPlay(moment, activeGame, number, how, () => {
+    if (outcome === 'mark')       { fxHaptic(18); sfxStamp(closeness); }
+    else if (outcome === 'clear') { fxHaptic(10); sfxUnstamp(); }
+  });
+}
+
 function handleManualPlayTap(number) {
   const gs = gameState[activeGame];
   if (!gs) return;
+
+  // A second tap while the first is still landing: let it land, then react.
+  const tapped = gs.cellMap && gs.cellMap[String(number)];
+  if (window.BVFX && tapped) BVFX.finish(tapped);
 
   const wrongIdx = gs.wrong.indexOf(number);
   const calledIdx = gs.called.indexOf(number);
@@ -11971,6 +12461,11 @@ function handleManualPlayTap(number) {
     outcome = 'wrong';
   }
   // else: already confirmed → no-op
+
+  if (outcome && fxPlayTap(outcome, number, outcome === 'mark' ? 'add' : outcome === 'wrong' ? 'wrong' : 'unwrong')) {
+    saveSession();
+    return;
+  }
 
   _fxUserAction = true;
   try { renderCells(activeGame); } finally { _fxUserAction = false; }
@@ -12027,9 +12522,17 @@ function handleManualTap(number) {
   if (!gs) return;
   const cell = gs.cellMap[String(number)];
   if (!cell) return;
+  if (window.BVFX) BVFX.finish(cell);
 
   const idx = gs.called.indexOf(number);
   const marking = (idx === -1);
+  if (fxDesign(marking ? 'mark' : 'unmark')) {
+    if (marking) gs.called.push(number);
+    else         gs.called.splice(idx, 1);
+    if (!fxPlayTap(marking ? 'mark' : 'clear', number, marking ? 'add' : { at: idx })) renderCells(activeGame);
+    saveSession();
+    return;
+  }
   if (idx === -1) {
     // Mark as new latest; demote previous latest
     if (latestCell && latestCell !== cell) {
@@ -13736,7 +14239,7 @@ function updateProximityHighlights(gameKey) {
   // In manualPlayMode use hostCalled (all host-called numbers) for proximity so
   // the warmth reflects what the host has called, not just what the user confirmed.
   const proximityBase = (manualPlayMode && gs.hostCalled && gs.hostCalled.length)
-    ? gs.hostCalled : gs.called;
+    ? gs.hostCalled : fxShown(gs).called;
   const calledSet = new Set(proximityBase.map(String));
   const rekke = gs.rekke || 'Rekke1';
   const rowsNeeded = rekke === 'Rekke1' ? 1 : (rekke === 'Rekke2' ? 2 : 3);
@@ -13749,6 +14252,8 @@ function updateProximityHighlights(gameKey) {
   // Loudest row-level event seen this pass ('warm' < 'hot' < 'full'), so the
   // sound plays once for the sheet instead of once per strip.
   let fxRowEvent = null;
+  // Every row that stepped up on this pass, for fxPlayRows.
+  const fxRows = [];
 
   gs.paperEl.querySelectorAll(".strip").forEach(stripEl => {
     const rowArr  = stripEl._rows    || [];   // all 9 cells per row
@@ -13758,6 +14263,13 @@ function updateProximityHighlights(gameKey) {
     const missingPerRow = numRows.map(cells =>
       cells.reduce((acc, c) => acc + (calledSet.has(c.dataset.num) ? 0 : 1), 0)
     );
+
+    // How yellow each row was before this pass, so it deepens from there.
+    const rowWas = rowArr.map(cells => cells[0].classList.contains('row-hot') ? 2
+                                     : cells[0].classList.contains('row-warm') ? 1 : 0);
+    // How many numbers the row is really waiting for (all rows together, when
+    // the rekke needs more than one).
+    let nearest = null;
 
     // Clear previous highlights from ALL cells in all rows
     rowArr.forEach(cells => cells.forEach(c => {
@@ -13825,6 +14337,7 @@ function updateProximityHighlights(gameKey) {
         if (distinct < bestDistinct) bestDistinct = distinct;
       });
 
+      nearest = bestDistinct;
       if (bestDistinct <= warmThreshold) {
         let cls;
         if      (bestDistinct === 0) cls = "row-winner";
@@ -13879,18 +14392,25 @@ function updateProximityHighlights(gameKey) {
       for (let i = 0; i < rowArr.length; i++) {
         // A row that fills up is the bigger event, so it wins the cell:
         // going 1-away → full in a single call shows only the green cascade.
-        if (rowIsFull[i] && !prev.full[i]) {
-          if (onScreen) { fxSweepRow(rowArr[i], 'fx-row-done', 720); fxRowEvent = 'full'; }
-        } else if (rowIsHot[i] && !prev.hot[i]) {
-          if (onScreen) { fxSweepRow(rowArr[i], 'fx-hot-sweep', 640); fxRowEvent = fxRowEvent || 'hot'; }
-        } else if (rowIsWarm[i] && !(prev.warm && prev.warm[i]) && fxLevel() !== 'rolig') {
-          // The bottom rung, and the only one that's new: two numbers out
-          // used to just quietly change colour. Skipped at Rolig — that
-          // level is for people who want the big moments and nothing else.
-          if (onScreen) {
-            fxSweepRow(rowArr[i], 'fx-warm-sweep', 540);
-            fxRowEvent = fxRowEvent || 'warm';
-          }
+        let ev = null;
+        if (rowIsFull[i] && !prev.full[i])     ev = 'full';
+        else if (rowIsHot[i] && !prev.hot[i])  ev = 'hot';
+        // The bottom rung. Skipped at Rolig — that level is for people who
+        // want the big moments and nothing else.
+        else if (rowIsWarm[i] && !(prev.warm && prev.warm[i]) && fxLevel() !== 'rolig') ev = 'warm';
+        if (!ev || !onScreen) continue;
+
+        const rank = { warm: 1, hot: 2, full: 3 };
+        if (!fxRowEvent || rank[ev] > rank[fxRowEvent]) fxRowEvent = ev;
+        const design = fxDesign(ev);
+        if (window.BVFX) {
+          fxRows.push({ ev, design, strip: stripEl, row: rowArr[i], was: rowWas[i] ? 1 : 0,
+                        miss: numRows[i].filter(c => !calledSet.has(c.dataset.num)),
+                        left: nearest != null ? nearest : missingPerRow[i] });
+        }
+        if (!design) {
+          fxSweepRow(rowArr[i], { full: 'fx-row-done', hot: 'fx-hot-sweep', warm: 'fx-warm-sweep' }[ev],
+                     { full: 720, hot: 640, warm: 540 }[ev]);
         }
       }
       if (stripHasWinner && !prev.won) {
@@ -13902,6 +14422,8 @@ function updateProximityHighlights(gameKey) {
     }
     // Recorded unconditionally — including while FX are off — so switching
     // the setting on mid-game replays nothing retroactively.
+    // A row that has stopped being yellow must not keep a colour on hold.
+    if (window.BVFX) rowArr.forEach((cells, i) => { if (!rowIsHot[i] && !rowIsWarm[i]) BVFX.tintForget(cells); });
     stripEl._fxSeen = {
       hot: rowIsHot.slice(), warm: rowIsWarm.slice(),
       full: rowIsFull, won: stripHasWinner,
@@ -13910,8 +14432,7 @@ function updateProximityHighlights(gameKey) {
 
   // One burst per call, however many strips won on it.
   if (fxWinStrips.length) {
-    fxWinStrips.forEach(fxWinStrip);
-    fxWinPaper();
+    fxCelebrate(gameKey, fxWinStrips);
   } else if (fxRowEvent && !document.hidden) {
     // One sound for the loudest thing that happened this pass, never one per
     // strip: on a multi-strip sheet the same call can warm three rows at
@@ -13920,6 +14441,12 @@ function updateProximityHighlights(gameKey) {
     if (fxRowEvent === 'full')      sfxRowDone();
     else if (fxRowEvent === 'hot')  sfxHot();
     else                            sfxWarm();
+  }
+  if (window.BVFX && gameKey === activeGame && gs.paperEl.isConnected) {
+    if (fxRows.length) fxPlayRows(gameKey, fxRows, fxWinStrips.length > 0);
+    // Signs for rows that were already one away and have none yet.
+    BVFX.whenFree(60, fxSyncSigns);
+    BVFX.wake();
   }
   if (gameKey === activeGame) fxUpdateTension(gameKey);
 }
