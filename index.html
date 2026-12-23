@@ -3298,7 +3298,7 @@ header { background: transparent; border-bottom: none; }
 .game-tab:hover { background: var(--nav-panel-2); color: var(--paper); }
 .game-tab.active { background: var(--gold); border-color: var(--gold); color: var(--ink); }
 
-/* Slot dot on every game tab — green when a paper is loaded in that slot */
+/* Slot dot on every game tab, .on when a paper is loaded in that slot */
 .game-tab .game-dot {
   display: inline-block;
   width: 5px; height: 5px;
@@ -3312,8 +3312,6 @@ header { background: transparent; border-bottom: none; }
 .game-tab.active .game-dot.on { background: #0e5e31; box-shadow: none; }
 /* The old absolute top-right dot is replaced by the inline slot dot */
 .game-tab.loaded::after { content: none; }
-/* Host's current game: subtle brass border when it's not the viewed tab */
-.game-tab.host-current:not(.active) { border-color: rgba(227,165,58,0.45); }
 
 /* "Manuell trykking" / "Markér nye" — plain rounded buttons, no slider.
    The on-state fills the button with its colour: brass for manual
@@ -3898,11 +3896,11 @@ header .conn-label { margin: 0; justify-self: auto; font-size: 13px; line-height
   background: var(--c0); color: var(--d0); font: 800 17px/1 var(--display); white-space: nowrap;
 }
 .game-tab.active, .game-tab.active:hover { background: var(--c1); color: var(--d1); font-size: 18px; }
-.game-tab.host-current:not(.active) { box-shadow: inset 0 -4px 0 var(--c1); }
 .game-tab .game-dot { width: 6px; height: 6px; margin-left: 5px; background: rgba(0,0,0,0.25); }
-.game-tab .game-dot.on, .game-tab.active .game-dot.on { background: #14552e; box-shadow: none; }
-.game-tab.active .game-dot.on { background: #1a7a40; }
+.game-tab .game-dot.on, .game-tab.active .game-dot.on { background: currentColor; opacity: 0.6; box-shadow: none; }
 .game-tab .game-dot.missing, .game-tab.active .game-dot.missing { background: #b3170d; box-shadow: 0 0 0 2px #fff; }
+/* The game being played right now, whichever one you are looking at */
+.game-tab .game-dot.live, .game-tab.active .game-dot.live { width: 13px; height: 13px; margin-left: 6px; background: #0fd158; box-shadow: none; }
 .game-tab-add, .game-tab-add:hover { flex: 0 0 42px !important; background: var(--card) !important; color: var(--dk) !important; }
 .game-tab-remove { top: 0; left: 0; padding: 5px 9px 9px 6px; color: inherit; font: 700 15px/1 var(--mono); }
 .game-tab-remove:hover { background: none; color: inherit; }
@@ -12280,17 +12278,23 @@ function refreshGameTabs() {
     if (g.id === activeGame) btn.classList.add("active");
     if (gameState[g.id] && gameState[g.id].strips) btn.classList.add("loaded");
 
-    // Host's current game gets a subtle brass border instead of a text dot
-    if (g.id === currentGame) btn.classList.add("host-current");
     btn.appendChild(document.createTextNode(g.name));
-    // Slot dot on every tab: green when a paper is loaded for this game, red
-    // when this block was scanned and this game's ark never made it in.
+    // Slot dot on every tab: dark when a paper is loaded for this game, red
+    // when this block was scanned and this game's ark never made it in. The
+    // game being played right now has the big green dot instead.
     const slotDot = document.createElement("span");
     const loaded  = !!(gameState[g.id] && gameState[g.id].strips);
     const missing = !loaded &&
       blockMissingGames(blocks[activeBlockIdx]).includes(g.id);
     slotDot.className = "game-dot" + (loaded ? " on" : (missing ? " missing" : ""));
-    btn.appendChild(slotDot);
+    const live = g.id === currentGame && !!sessionCode && !manualMode;
+    if (!live || missing) btn.appendChild(slotDot);
+    if (live) {
+      const liveDot = document.createElement("span");
+      liveDot.className = "game-dot live";
+      btn.appendChild(liveDot);
+      btn.setAttribute("aria-label", g.name + ", spilles nå");
+    }
     btn.addEventListener("click", () => selectActiveGame(g.id));
 
     if (manualMode && gameList.length > 1) {
