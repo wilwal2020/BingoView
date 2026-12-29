@@ -13419,13 +13419,13 @@ async function flipCamera() {
 // says the whole sheet is there, and which of the 162 cells are filled tells
 // one sheet from another. That takes a few hundredths of a second.
 //
-// A sheet it has already seen — photographed this run, or scanned in any
-// block — is never taken again: right after a shot the same sheet is still in
-// front of the camera, and starting a new block the last sheet of the
-// previous one often is too.
+// A sheet already photographed or scanned for the block being worked on is
+// not taken again: right after a shot the same sheet is still in front of the
+// camera. Sheets from other blocks don't count — two blocks can have papers
+// that are exactly alike, and a finished block is put away before the next.
 let _autoOn = (() => { try { return localStorage.getItem('bv_autoShutter') !== '0'; } catch (e) { return true; } })();
 let _autoRun = 0;
-let _autoAwaitChange = false;   // the last shot's pattern couldn't be found; wait for that sheet to go
+let _autoAwaitChange = -1;      // block whose last shot had no pattern to be found; wait for that sheet to go
 const _autoShots = {};          // "blockIdx:game" → pattern of the sheet shot for it
 function clearAutoShots() { Object.keys(_autoShots).forEach(k => delete _autoShots[k]); }
 const AUTO_FRAME = 800;         // px on the long side of the frame that is checked
@@ -13749,7 +13749,7 @@ function rememberShotSheet(blockIdx, game, canvas) {
   try { sheet = lookForSheet(canvas).sheet; } catch (e) {}
   if (sheet) _autoShots[blockIdx + ':' + game] = sheet.cells;
   else delete _autoShots[blockIdx + ':' + game];
-  _autoAwaitChange = !sheet;
+  _autoAwaitChange = sheet ? -1 : blockIdx;
 }
 
 // The pattern of a scanned paper: a number's column is its tens.
@@ -13763,19 +13763,15 @@ function stripsPattern(strips) {
   return cells;
 }
 
-// Has this sheet been seen? All scanned papers in every block, plus the
-// photos taken this run that haven't come back from scanning yet.
+// Which game of the block being photographed has this sheet already, scanned
+// or as a photo that hasn't come back from scanning yet? The game that is up
+// comes first.
 function findKnownSheet(cells) {
-  for (let bi = 0; bi < blocks.length; bi++) for (const g of getGameIds()) {
-    const st = blocks[bi].gameState[g] && blocks[bi].gameState[g].strips;
-    if (st && sameSheet(cells, stripsPattern(st))) return { bi, g };
-  }
-  for (const [pid, shot] of Object.entries(_autoShots)) {
-    if (!sameSheet(cells, shot)) continue;
-    const [bi, g] = pid.split(':');
-    return { bi: Number(bi), g };
-  }
-  return null;
+  const gs = blocks[activeBlockIdx].gameState;
+  return [activeGame, ...getGameIds()].find(g => {
+    const st = gs[g] && gs[g].strips, shot = _autoShots[activeBlockIdx + ':' + g];
+    return (st && sameSheet(cells, stripsPattern(st))) || (shot && sameSheet(cells, shot));
+  }) || null;
 }
 
 async function startAutoShutter() {
@@ -13822,7 +13818,7 @@ async function startAutoShutter() {
     const now = performance.now();
     const { digits, sheet, several } = lookForSheet(copy ? still : video);
 
-    if (digits < CLAIM_MIN_DIGITS) _autoAwaitChange = false;   // that sheet is gone
+    if (digits < CLAIM_MIN_DIGITS) _autoAwaitChange = -1;   // that sheet is gone
     if (!sheet) {
       reset();
       setAutoStatus(stuck() ? 'Flere ark i bildet? Trykk utløseren'
@@ -13837,17 +13833,16 @@ async function startAutoShutter() {
     if (known) {
       reset();
       since = Date.now();
-      if (known.bi === activeBlockIdx && known.g === activeGame) {
+      if (known === activeGame) {
         // Retaking this very game (its thumbnail was tapped): that's the
-        // shutter's job — AUTO only ever takes sheets it hasn't seen.
-        setAutoStatus(`${getGameName(known.g)} er tatt — trykk utløseren for å ta det på nytt`);
+        // shutter's job — AUTO never takes the same sheet twice for a block.
+        setAutoStatus(`${getGameName(known)} er tatt — trykk utløseren for å ta det på nytt`);
       } else {
-        const where = known.bi === activeBlockIdx ? '' : ' fra en annen blokk';
-        setAutoStatus(`Dette er ${getGameName(known.g)}${where} — bytt til ${getGameName(activeGame)}`, true);
+        setAutoStatus(`Dette er ${getGameName(known)} — bytt til ${getGameName(activeGame)}`, true);
       }
       continue;
     }
-    if (_autoAwaitChange) { reset(); setAutoStatus(`Bytt til ${getGameName(activeGame)}`); continue; }
+    if (_autoAwaitChange === activeBlockIdx) { reset(); setAutoStatus(`Bytt til ${getGameName(activeGame)}`); continue; }
     if (pendingPhotos[activeGame]) {
       // This game already has a photo waiting (AUTO switched on after the
       // shots were taken by hand).
@@ -13946,7 +13941,7 @@ function captureCamera(still) {
     const savedName = getGameName(activeGame);
     pendingPhotos[activeGame] = file;
     // Remember what this sheet looked like, so the auto-shutter never takes
-    // it again for another game (see findKnownSheet).
+    // it again for another game of this block (see findKnownSheet).
     rememberShotSheet(activeBlockIdx, activeGame, canvas);
 
     // Auto-advance: if another game on this block still needs a photo, switch
