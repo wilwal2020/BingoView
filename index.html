@@ -4577,7 +4577,7 @@ body.start-parked #phone-body { padding: 10px 0; }
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <!-- The animation designs. Bump ?v= when it changes, or a phone with the old
      copy cached runs new code against old drawings. -->
-<script src="bv-animations.js?v=6"></script>
+<script src="bv-animations.js?v=7"></script>
 <script>
 'use strict';
 
@@ -7711,7 +7711,7 @@ function refreshBlockTabs() {
 
 // Names in the player blocks: 14px when there's room, then smaller, then two
 // lines split at a space or hyphen. "…" only when nothing else fits.
-let _blockNameW = 0, _blockNameCtx = null;
+let _blockNameW = 0, _blockNameCtx = null, _blockNameFont = '';
 function fitBlockNames() {
   const wrap = document.getElementById("block-tabs");
   const labels = wrap.querySelectorAll(".block-label");
@@ -7725,7 +7725,9 @@ function fitBlockNames() {
   }
   if (!_blockNameW) _blockNameW = labels[0].parentNode.clientWidth - 5;
   if (_blockNameW <= 0) { _blockNameW = 0; return; }
-  _blockNameCtx.font = "800 100px " + getComputedStyle(labels[0]).fontFamily;
+  // Asked for once: the answer makes the phone work out the style of the whole page
+  if (!_blockNameFont) _blockNameFont = getComputedStyle(labels[0]).fontFamily;
+  _blockNameCtx.font = "800 100px " + _blockNameFont;
   // The largest size, in half pixels, that this text has room for
   const size = (s, max) => Math.min(max, Math.floor(_blockNameW * 200 / _blockNameCtx.measureText(s).width) / 2);
   labels.forEach(label => {
@@ -12422,6 +12424,7 @@ function renderCells(gameKey) {
   // so we can apply the pop animation only to truly new latest numbers.
   const prevLatestNum = gs._prevLatestNum;
   const latestChanged = (prevLatestNum !== lastNum);
+  const wasFresh = !!(lastNum && gs.cellMap[lastNum] && gs.cellMap[lastNum].classList.contains('latest-fresh'));
 
   // Jackpot only applies to game 4 (grey). They're markers, not "called"
   // numbers — keep them distinct so they aren't mistaken for filled-in cells.
@@ -12479,8 +12482,9 @@ function renderCells(gameKey) {
   if (latestChanged && lastNum && !tapOwnsFeedback && !bookkeeping && !announced) {
     const newLatestEl = gs.cellMap[lastNum];
     if (newLatestEl) {
-      // Force a reflow so the animation actually restarts from 0
-      void newLatestEl.offsetWidth;
+      // Force a reflow so the animation actually restarts from 0. Only when
+      // it was already running: it makes the phone lay out the whole page.
+      if (wasFresh) void newLatestEl.offsetWidth;
       newLatestEl.classList.add('latest-fresh');
       // Clean up the marker class after the animation finishes. Covers both
       // the 0.4s FX anticipation pop and the plain 0.4s cellPop used when
@@ -14689,9 +14693,8 @@ function applyRemoteState(game, rekke) {
     if (_hostBoard[game]) _hostBoard[game].rekke = rekke;
     changed = true;
   }
-  if (changed && !photographing()) renderActiveGame();
-  else { refreshGameTabs(); updateRekkeLabel(); updateProximityHighlights(activeGame); }
-  refreshBlockTabs();
+  if (changed && !photographing()) renderActiveGame();   // does the block tabs as well
+  else { refreshGameTabs(); updateRekkeLabel(); updateProximityHighlights(activeGame); refreshBlockTabs(); }
   // A different game means a different last call to take back.
   paintAdminCaller();
 }

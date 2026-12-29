@@ -132,6 +132,11 @@ class Run{
   valid(look){const x=this.x;if(!x)return true;if(!x.cell.isConnected||(look&&!x.cell.offsetParent))return false;
     if(this.slot!=='hot')return true;const c=x.miss[0].classList;return c.contains('row-hot')&&!c.contains('called')&&!c.contains('latest');}
   get calm(){return this.settled&&this.t>this.settled;}
+  // Nothing drawn by hand, only sheets being moved: the phone's graphics chip
+  // does that by itself, and better when it isn't interrupted on every frame.
+  get glides(){return this.slot==='swap'&&!this.hold&&!this.draws.length&&!this.wait;}
+  get rests(){return this.calm||this.glides;}
+  get nap(){return this.glides?Math.min(this.dur,...this.q.map(q=>q.ms))-this.t:this.idle?this.idle(this.t):0;}
 }
 const busy=()=>FX.runs.some(r=>!r.done&&(r.slot==='win'||r.slot==='swap'));
 function stopSlot(slot){FX.runs.forEach(r=>{if(r.slot===slot)r.stop();});}
@@ -155,14 +160,15 @@ function loop(now){
   // 60 a second is plenty: a 120 Hz phone would do all of this twice as often
   if(FX.last&&now-FX.last<10){FX.raf=requestAnimationFrame(loop);return;}
   FX.raf=0;const gap=FX.last?now-FX.last:16;FX.last=now;
-  const asleep=FX.runs.length>0&&FX.runs.every(r=>r.calm);
+  const asleep=FX.runs.length>0&&FX.runs.every(r=>r.rests);
   tick(gap);
   if(!FX.runs.length){FX.last=0;show(false,false);return;}
   if(!asleep)pace(gap);
   if(FX.raf||FX.timer)return;
   // Only the small one-away signs left: they can sit there for minutes, so
   // don't burn a phone's battery at 60 frames a second for a glint now and then.
-  if(FX.runs.every(r=>r.calm))FX.timer=setTimeout(()=>{FX.timer=0;FX.raf=requestAnimationFrame(loop);},Math.max(24,Math.min(...FX.runs.map(r=>r.idle?r.idle(r.t):0))));
+  // The same goes for a new sheet on its way in.
+  if(FX.runs.every(r=>r.rests))FX.timer=setTimeout(()=>{FX.timer=0;FX.raf=requestAnimationFrame(loop);},Math.max(24,Math.min(...FX.runs.map(r=>r.nap))));
   else FX.raf=requestAnimationFrame(loop);
 }
 // Too many slow frames in a row: draw coarser and with fewer pieces from now
@@ -176,13 +182,15 @@ function tick(gap){
   for(const r of FX.runs.slice()){
     if(r.done)continue;
     if(!r.valid(look)){r.stop();continue;}
+    if(r.hold){if(!--r.hold){r.born=now;r.anims.forEach(a=>a.play());}continue;}
     // The clock may have slept for seconds under a resting sign. That time has
     // passed for the sign, but not for a run that was only just started: it
     // would jump ahead, or straight to its end.
-    r.t+=r.calm?gap:Math.min(80,gap,Math.max(16,now-r.born));
+    r.t+=r.rests?gap:Math.min(80,gap,Math.max(16,now-r.born));
     if(r.q.length){r.q.sort((a,b)=>a.ms-b.ms);while(!r.done&&r.q.length&&r.q[0].ms<=r.t){const f=r.q.shift().fn;try{f();}catch(e){console.warn('[BV] animation',e);r.stop();}}}
     if(r.wait&&!r.done){try{r.wait();}catch(e){console.warn('[BV] animation',e);r.stop();}}
-    if(r.t>=r.dur)r.stop();
+    // On a slow phone the sheets set off a little late: let them land
+    if(r.t>=r.dur&&!(r.glides&&r.t<r.dur+500&&r.anims.some(a=>a.playState==='running')))r.stop();
   }
   FX.runs=FX.runs.filter(r=>!r.done);
   // Measured in one go, then moved: taking turns would lay the page out again
@@ -804,6 +812,10 @@ function start(m,id,at,o={}){
   if(slot==='hot'){run.settled=fx.settled;run.idle=fx.idle;}
   if(AREA[id]&&cell){const a=AREA[id],r=slot==='row'?x.rr:x.r,k=Math.max(1,x.r.w/36);run.area=[r.x-a[0]*k,r.y-a[1]*k,r.r+a[2]*k,r.b+a[3]*k];}
   try{fx.run(run,x);}catch(e){console.warn('[BV] animation',e);run.stop();return null;}
+  // A new sheet is a lot to draw. Let it be drawn while everything lies still,
+  // and only then start moving: otherwise the first part of the animation is
+  // over before the phone has got as far as showing it.
+  if(slot==='swap'&&!run.done){run.hold=2;run.anims.forEach(a=>a.pause());}
   // Just the quiet sign, without the entrance: for a row that was already there
   if(o.calm&&run.settled){run.t=run.from=run.settled+1;run.q=[];run.anims.forEach(a=>{try{a.finish();}catch(e){}});}
   return run;
