@@ -135,8 +135,10 @@ class Run{
   // Nothing drawn by hand, only sheets being moved: the phone's graphics chip
   // does that by itself, and better when it isn't interrupted on every frame.
   get glides(){return this.slot==='swap'&&!this.hold&&!this.draws.length&&!this.wait;}
-  get rests(){return this.calm||this.glides;}
-  get nap(){return this.glides?Math.min(this.dur,...this.q.map(q=>q.ms))-this.t:this.idle?this.idle(this.t):0;}
+  // So may whatever is waiting for its turn after a sheet like that.
+  get queues(){return this.slot==='lead'&&FX.runs.some(r=>r.glides&&!r.done);}
+  get rests(){return this.calm||this.glides||this.queues;}
+  get nap(){return this.glides?Math.min(this.dur,...this.q.map(q=>q.ms))-this.t:this.queues?1e9:this.idle?this.idle(this.t):0;}
 }
 const busy=()=>FX.runs.some(r=>!r.done&&(r.slot==='win'||r.slot==='swap'));
 function stopSlot(slot){FX.runs.forEach(r=>{if(r.slot===slot)r.stop();});}
@@ -752,9 +754,13 @@ add('swap','cubeturn',720,(run,x)=>{
   run.css(paper,'opacity','0');const T=(z,y)=>`translateZ(${-r.w/2+z}px) rotateY(${y}deg)`;run.anim(cube,[{transform:T(0,0),easing:'cubic-bezier(.5,0,.4,1)'},{transform:T(-90,-48),offset:.5,easing:'cubic-bezier(.3,.3,.3,1.25)'},{transform:T(0,-90)}],620);run.anim(sd[0],[{opacity:0},{opacity:.75}],480);run.anim(sd[1],[{opacity:.75},{opacity:0}],600);run.at(630,()=>{paper.style.removeProperty('opacity');box.remove();});
 });
 
+// Every strip gets one movement of the same length, with its waiting built in.
+// A delay instead would keep the page itself awake on every frame until the
+// last strip has set off, and that is what made the switch stutter on a phone.
 add('swap','deal',1050,(run,x)=>{
-  const g=ghost(run);run.commit();g.style.background='transparent';g.style.boxShadow='none';[...g.querySelectorAll('.strip')].forEach((s,i)=>run.anim(s,[{transform:'none',opacity:1},{transform:`translate(${-V.w*1.15}px,${rnd(-26,26)}px) rotate(${rnd(-16,-6)}deg)`,opacity:1}],{duration:300,delay:i*32,easing:'cubic-bezier(.6,0,.9,.6)'}));
-  strips().forEach((s,i)=>{const d=210+i*82,k=i%2?1:-1;run.anim(s,[{transform:`translate(${V.w*1.1}px,${-90}px) rotate(${26*k}deg) scale(1.25)`,easing:'cubic-bezier(.15,.7,.3,1)'},{transform:`translate(0,-3px) rotate(${-1.6*k}deg) scale(1.03)`,offset:.72,easing:'ease-in'},{transform:'none'}],{duration:400,delay:d});run.css(s,'position','relative');run.css(s,'z-index',10+i);});
+  const T=1020,go=(s,d,ms,kf)=>run.anim(s,[{...kf[0],offset:0,easing:'linear'},...kf.map((k,i)=>({...k,offset:(d+ms*(k.offset===undefined?i/(kf.length-1):k.offset))/T})),{...kf[kf.length-1],offset:1}],T);
+  const g=ghost(run);run.commit();g.style.background='transparent';g.style.boxShadow='none';[...g.querySelectorAll('.strip')].forEach((s,i)=>go(s,i*32,300,[{transform:'translate(0px,0px) rotate(0deg)',easing:'cubic-bezier(.6,0,.9,.6)'},{transform:`translate(${-V.w*1.15}px,${rnd(-26,26)}px) rotate(${rnd(-16,-6)}deg)`}]));
+  strips().forEach((s,i)=>{const k=i%2?1:-1;go(s,210+i*82,400,[{transform:`translate(${V.w*1.1}px,${-90}px) rotate(${26*k}deg) scale(1.1)`,easing:'cubic-bezier(.15,.7,.3,1)'},{transform:`translate(0px,-3px) rotate(${-1.6*k}deg) scale(1.02)`,offset:.72,easing:'ease-in'},{transform:'translate(0px,0px) rotate(0deg) scale(1)'}]);run.css(s,'position','relative');run.css(s,'z-index',10+i);});
 });
 
 add('swap','pageturn',900,(run,x)=>{

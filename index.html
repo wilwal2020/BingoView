@@ -3872,6 +3872,8 @@ header .conn-label { margin: 0; justify-self: auto; font-size: 13px; line-height
 }
 .manual-switch-radio { flex: 0 1 auto; padding: 4px 18px; background: var(--pale); }
 .manual-switch-radio.active { background: var(--hl); color: var(--hi); }
+/* No fading here: on a switch of game it would redraw them while the sheet moves */
+.manual-switch, #btn-fresh-start, #btn-share-paper { transition: none; }
 .manual-switch-radio.waiting { animation: radioWait 1.1s ease-in-out infinite; }
 @keyframes radioWait { 0%, 100% { box-shadow: 0 0 0 0 var(--t); } 50% { box-shadow: 0 0 0 4px var(--line); } }
 .radio-steps { background: none; border: 0; }
@@ -4577,7 +4579,7 @@ body.start-parked #phone-body { padding: 10px 0; }
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <!-- The animation designs. Bump ?v= when it changes, or a phone with the old
      copy cached runs new code against old drawings. -->
-<script src="bv-animations.js?v=7"></script>
+<script src="bv-animations.js?v=8"></script>
 <script>
 'use strict';
 
@@ -7168,18 +7170,33 @@ function applyCallRing(callAt, callIndex) {
 
   const start = from + (to - from) * (elapsed / dur);
   rect.style.strokeDashoffset = start;
-  try {
-    _ringAnim = rect.animate(
-      [{ strokeDashoffset: start }, { strokeDashoffset: to }],
-      { duration: dur - elapsed, easing: `steps(${Math.max(1, Math.round((dur - elapsed) / 40))})`, fill: 'forwards' }   // 25 a second is plenty for a line this slow
-    );
-  } catch (e) {
-    // No WAAPI: leave the ring at its correct current position rather than
-    // animating. Still conveys roughly where the cycle stands.
-  }
+  // Moved by a slow clock, not by a browser animation: that woke the whole page
+  // for every single frame, all game long, and everything else stuttered with
+  // it. 20 small steps a second is plenty for a line this slow.
+  const began = performance.now(), left = dur - elapsed;
+  const step = () => {
+    const k = Math.min(1, (performance.now() - began) / left);
+    rect.style.strokeDashoffset = start + (to - start) * k;
+    if (k >= 1) { clearInterval(clock); run.playState = 'finished'; }
+  };
+  const clock = setInterval(step, 50);
+  const run = { playState: 'running', cancel() { clearInterval(clock); run.playState = 'idle'; } };
+  _ringAnim = run;
 }
 
+let _ringLater = false;
 function refreshCallRing() {
+  // Not around a sheet that is on its way in: the ring is redrawn all the time,
+  // and measuring for it makes the phone lay out the page in the middle of the
+  // switch. It comes on when the sheet has landed.
+  if (window.BVFX && BVFX.swapping()) {
+    hideCallRing();
+    if (_ringLater) return;
+    _ringLater = true;
+    const now = () => { _ringLater = false; refreshCallRing(); };
+    BVFX.whenFree(0, now, now);
+    return;
+  }
   const info = _lastCall[activeGame];
   if (!info) { hideCallRing(); return; }
   applyCallRing(info.at, info.n);
@@ -12176,8 +12193,10 @@ function renderActiveGame() {
       // The design copies the old sheet, then asks for the new one. The sheet's
       // colours have to change in the same breath or it copies the wrong ones.
       const g = getGame(activeGame) || {};
+      // The page's as well, or the phone works out every colour on it twice.
       const change = () => {
         wrap.innerHTML = "";
+        applyLook(document.body, g);
         applyLook(wrap, g);
         wrap.appendChild(desiredPaper);
       };
